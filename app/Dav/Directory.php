@@ -22,6 +22,7 @@ use Sabre\DAV\INode;
 use Sabre\DAV\IProperties;
 use Sabre\DAV\IQuota;
 use Sabre\DAV\PropPatch;
+use Sabre\DAV\Server;
 
 /**
  * A folder of the signed-in user over WebDAV, or the root of their files
@@ -238,11 +239,19 @@ class Directory implements ICopyTarget, IMoveTarget, IProperties, IQuota
      *
      * The root cannot be copied: a copy of everything into a folder inside
      * it would contain itself.
+     *
+     * A folder copied with a finite Depth (0: the folder alone) is left to
+     * sabre's node-by-node copy, which honours the depth and still writes
+     * through createDirectory/createFile here.
      */
-    public function copyInto($targetName, $sourcePath, INode $sourceNode): bool
+    public function copyInto($targetName, $sourcePath, INode $sourceNode, int $depth = Server::DEPTH_INFINITY): bool
     {
         if ($sourceNode instanceof Directory && $sourceNode->model() === null) {
             throw new Forbidden('The root folder cannot be copied.');
+        }
+
+        if ($sourceNode instanceof Directory && $depth !== Server::DEPTH_INFINITY) {
+            return false;
         }
 
         $model = self::modelOf($sourceNode);

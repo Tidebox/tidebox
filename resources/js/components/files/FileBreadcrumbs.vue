@@ -58,10 +58,15 @@ function isCurrent(index: number): boolean {
             >
             <Link
                 v-else
-                :href="folderUrl(crumb.id)"
+                :href="crumb.href ?? folderUrl(crumb.id)"
                 class="max-w-40 truncate rounded px-1 py-0.5 font-medium text-on-surface-variant transition-colors hover:bg-surface-container hover:text-primary data-[drop-over]:bg-primary/15 data-[drop-over]:text-primary data-[drop-over]:ring-2 data-[drop-over]:ring-primary data-[drop-over]:ring-inset"
                 v-bind="
-                    files.dropTargetProps({ id: crumb.id, kind: 'breadcrumb' })
+                    crumb.href
+                        ? {}
+                        : files.dropTargetProps({
+                              id: crumb.id,
+                              kind: 'breadcrumb',
+                          })
                 "
                 >{{ label(crumb) }}</Link
             >

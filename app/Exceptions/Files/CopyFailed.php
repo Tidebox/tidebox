@@ -11,7 +11,8 @@ use Throwable;
  *
  * $reason is a stable machine code:
  *
- *   quota        the copy would exceed the user's storage quota
+ *   quota        the copy would exceed the user's storage quota or the
+ *                server allocation shared by every account
  *   no_space     the disk would drop below tidebox.min_free_disk_bytes
  *   copy_failed  a blob could not be read or written (a missing source
  *                blob, a full or failing disk)
@@ -31,7 +32,8 @@ class CopyFailed extends RuntimeException
     public function __construct(public readonly string $reason = self::COPY_FAILED, ?Throwable $previous = null)
     {
         $key = match ($reason) {
-            self::QUOTA => 'copy.quota',
+            // The shared server allocation is full, not the account's quota.
+            self::QUOTA => $previous instanceof QuotaExceeded && $previous->shared ? 'copy.allocation_full' : 'copy.quota',
             self::NO_SPACE => 'copy.no_space',
             self::STORE_BUSY => 'copy.store_busy',
             default => 'copy.failed',

@@ -9,10 +9,13 @@ use App\Exceptions\Files\NameConflict;
 use App\Exceptions\Files\StoreUnavailable;
 use App\Exceptions\Files\TreeCycle;
 use App\Models\File;
+use App\Models\User;
 use App\Services\CopyJobs;
 use App\Services\FileCopier;
 use App\Services\FileTree;
+use App\Services\Sharing\FileAccess;
 use App\Services\TreeMover;
+use App\Support\WriteActor;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Log;
@@ -44,6 +47,11 @@ class CopyFiles implements ShouldQueue
     private const LOCK_WAIT = 900;
 
     /**
+     * $userId asked for the copy (and is told how it went). $sourceUserId
+     * and $targetUserId are set only when the sources or the destination
+     * belong to another account that shared them with $userId; access is
+     * checked again before anything is copied.
+     *
      * @param  list<string>  $ids
      * @param  array<string, string>  $resolutions
      */
@@ -55,11 +63,20 @@ class CopyFiles implements ShouldQueue
         public string $onFileConflict = TreeMover::KEEP_BOTH,
         public array $resolutions = [],
         public ?string $statusId = null,
+        public ?int $sourceUserId = null,
+        public ?int $targetUserId = null,
     ) {
         $this->onQueue('default');
     }
 
-    public function handle(FileCopier $copier, FileTree $tree, CopyJobs $jobs): void
+    public function handle(FileCopier $copier, FileTree $tree, CopyJobs $jobs, FileAccess $access): void
+    {
+        // Replaced files in a folder shared with the requester follow the
+        // rules for writes by someone other than the owner.
+        WriteActor::run($this->userId, fn () => $this->work($copier, $tree, $jobs, $access));
+    }
+
+    private function work(FileCopier $copier, FileTree $tree, CopyJobs $jobs, FileAccess $access): void
     {
         $jobs->running($this->userId, $this->statusId);
 
@@ -67,15 +84,22 @@ class CopyFiles implements ShouldQueue
         // timeout ($timeout) is the limit.
         @set_time_limit(0);
 
+        $sourceOwner = $this->sourceUserId ?? $this->userId;
+        $targetOwner = $this->targetUserId ?? $this->userId;
+
         try {
-            $target = $tree->resolveFolder($this->targetId, $this->userId);
+            if ($sourceOwner !== $this->userId || $targetOwner !== $this->userId) {
+                $this->assertStillShared($access, $sourceOwner, $targetOwner);
+            }
+
+            $target = $tree->resolveFolder($this->targetId, $targetOwner);
 
             $nodes = collect();
 
             foreach (array_chunk($this->ids, FileTree::CHUNK) as $chunk) {
                 $nodes = $nodes->merge(
                     File::query()
-                        ->where('user_id', $this->userId)
+                        ->where('user_id', $sourceOwner)
                         ->whereIn('id', $chunk)
                         ->notTrashed()
                         ->get(),
@@ -94,6 +118,7 @@ class CopyFiles implements ShouldQueue
                 $this->onConflict,
                 $this->onFileConflict,
                 $this->resolutions,
+                destinationUserId: $targetOwner,
             );
 
             $result = $copier->execute($plan, self::LOCK_WAIT);
@@ -131,6 +156,33 @@ class CopyFiles implements ShouldQueue
             'folders' => $result->folders,
             'bytes' => $result->bytes,
         ]);
+    }
+
+    /**
+     * The sources must still be visible to the account that asked, and
+     * the destination still open to it for editing: a share may have been
+     * removed while the copy waited in the queue.
+     *
+     * @throws InvalidSource
+     * @throws InvalidParent
+     */
+    private function assertStillShared(FileAccess $access, int $sourceOwner, int $targetOwner): void
+    {
+        $user = User::query()->find($this->userId);
+
+        if ($user === null) {
+            throw new InvalidSource;
+        }
+
+        if ($access->writableFolderOwner($user, $this->targetId) !== $targetOwner) {
+            throw new InvalidParent;
+        }
+
+        $visible = $access->visible($user, $this->ids, fn ($query) => $query->where('user_id', $sourceOwner));
+
+        if ($visible->count() !== count(array_unique(array_map('strtolower', $this->ids)))) {
+            throw new InvalidSource;
+        }
     }
 
     /**

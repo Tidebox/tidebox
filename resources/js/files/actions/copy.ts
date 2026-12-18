@@ -8,6 +8,7 @@ import {
 import type { CopySummary, TransferError } from '@/composables/useFileTransfer';
 import type { ActionTarget, FileActionDef } from '@/files/registry';
 import { i18n } from '@/i18n';
+import { isOwn } from '@/lib/files';
 
 /**
  * "Copy to…" (pick a folder in the move/copy dialog) and "Duplicate" (a
@@ -139,6 +140,10 @@ const actions: FileActionDef[] = [
         group: 'organize',
         order: 36,
         placement: ['item', 'bulk'],
+        // A copy lands beside the original: in a shared folder that takes
+        // "Can edit".
+        visible: ({ items, view, files }) =>
+            items.every(isOwn) || (view === 'files' && files.canWrite.value),
         run: (target) => duplicate(target),
     },
 ];

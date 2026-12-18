@@ -60,6 +60,26 @@ final class FileData
             $data['duration'] = $duration === null ? null : (float) $duration;
         }
 
+        // Items of another account shared with the viewer
+        // (App\Services\Sharing\FileAccess::annotate): what the browser may
+        // offer, and whose they are. Absent on the viewer's own items.
+        if (array_key_exists('can', $file->getAttributes())) {
+            $data['can'] = $file->getAttribute('can');
+            $data['owner_name'] = (string) $file->getAttribute('owner_name');
+            // The star is the owner's own list.
+            $data['is_starred'] = false;
+        }
+
+        // The grant itself, on the "Shared with me" list.
+        if (array_key_exists('grant', $file->getAttributes())) {
+            $data['grant'] = $file->getAttribute('grant');
+        }
+
+        // People the owner shared the item with (listings of the owner).
+        if (array_key_exists('grants_count', $file->getAttributes())) {
+            $data['grants_count'] = (int) $file->getAttribute('grants_count');
+        }
+
         return $data;
     }
 

@@ -29,12 +29,15 @@ const {
     renaming,
     isCursor,
     shared,
+    sharedPeople,
     location,
+    locationLinked,
     dragProps,
     pressProps,
     consumeLongPress,
     onRenameKeydown,
     openShare,
+    openPeople,
 } = useFileItem(() => props.item);
 
 const rootProps = computed(() => mergeProps(dragProps.value, pressProps));
@@ -151,7 +154,7 @@ function onContextMenu(event: MouseEvent) {
                 {{ count }}
             </p>
             <a
-                v-if="location !== null"
+                v-if="location !== null && locationLinked"
                 class="mt-0.5 flex w-fit max-w-full items-center gap-1 text-[11px] text-on-surface-variant/80 hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
                 :href="locationHref(item)"
                 :title="location"
@@ -161,6 +164,15 @@ function onContextMenu(event: MouseEvent) {
                 <Icon name="folder" :size="12" class="shrink-0" />
                 <span class="truncate">{{ location }}</span>
             </a>
+            <span
+                v-else-if="location !== null"
+                class="mt-0.5 flex w-fit max-w-full items-center gap-1 text-[11px] text-on-surface-variant/80"
+                :title="location"
+                data-location
+            >
+                <Icon name="person" :size="12" class="shrink-0" />
+                <span class="truncate">{{ location }}</span>
+            </span>
         </div>
         <button
             v-if="shared"
@@ -172,6 +184,17 @@ function onContextMenu(event: MouseEvent) {
             @click.stop="openShare"
         >
             <Icon name="link" :size="15" />
+        </button>
+        <button
+            v-if="sharedPeople"
+            type="button"
+            class="flex shrink-0 rounded-md p-0.5 text-primary hover:bg-surface-container-high focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
+            :title="t('files.sharedPeopleBadge')"
+            :aria-label="t('files.sharedPeopleBadge')"
+            data-badge="shared-people"
+            @click.stop="openPeople"
+        >
+            <Icon name="group" :size="15" />
         </button>
 
         <button

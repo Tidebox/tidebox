@@ -29,6 +29,12 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
  * with the device token: the same calls as App\Http\Controllers\UploadsController,
  * answered in the shapes of the mobile API (FileItem instead of the
  * browser's FileData, ISO dates, modified_at instead of last_modified).
+ *
+ * (people_sharing) A folder another account shared with the user for
+ * editing takes uploads too, as in the web app: the file is the owner's and
+ * counts against the owner's quota, the session remembers who uploaded
+ * (uploaded_by) and only that account finds it; the service's limits for
+ * such uploads apply (UploadSessionService::start()).
  */
 class UploadsController extends ApiController
 {
@@ -45,12 +51,12 @@ class UploadsController extends ApiController
             'items.*.relative_path' => ['sometimes', 'nullable', 'string', 'max:4096'],
         ]);
 
-        $result = $this->uploads->check($this->user($request), $data['parent_id'] ?? null, $data['items']);
+        $result = $this->uploads->check($this->owner($request, $data['parent_id'] ?? null), $data['parent_id'] ?? null, $data['items']);
 
         $ids = array_values(array_filter(array_map(fn (array $conflict) => $conflict['existing']['id'] ?? null, $result['conflicts'])));
-        $existing = $ids === [] ? collect() : FileItem::withMedia(FileItem::select(File::query())
+        $existing = $ids === [] ? collect() : $this->annotateShared($request, FileItem::withMedia(FileItem::select(File::query())
             ->whereIn('id', $ids)
-            ->get())
+            ->get()))
             ->keyBy(fn (File $file) => strtolower((string) $file->id));
 
         $result['conflicts'] = array_map(function (array $conflict) use ($existing): array {
@@ -92,7 +98,14 @@ class UploadsController extends ApiController
         unset($data['modified_at']);
 
         return $this->guard(function () use ($request, $data) {
-            $result = $this->uploads->start($this->user($request), $data, null, null, UploadSource::fromApiRequest($request));
+            $result = $this->uploads->start(
+                $this->owner($request, $data['parent_id'] ?? null),
+                $data,
+                null,
+                null,
+                UploadSource::fromApiRequest($request),
+                $this->user($request),
+            );
 
             if ($result instanceof WriteResult) {
                 return $this->json($this->completion($result, (int) $data['size']), 200, null);
@@ -164,7 +177,8 @@ class UploadsController extends ApiController
             throw new UploadRejected(404, 'not_found');
         }
 
-        return $this->uploads->find($this->user($request), $upload);
+        // Also the user's uploads into folders shared with them (uploaded_by).
+        return $this->uploads->find($this->user($request), $upload, shared: true);
     }
 
     private function answer(UploadSession $session): JsonResponse
@@ -203,7 +217,7 @@ class UploadsController extends ApiController
                 'outcome' => $done->outcome,
                 'offset' => $size ?? (int) $file->size,
                 'size' => $size ?? (int) $file->size,
-                'item' => FileItem::from($file),
+                'item' => $this->itemJson(request(), $file),
             ];
         }
 
@@ -215,7 +229,7 @@ class UploadsController extends ApiController
             'outcome' => $done->outcome,
             'offset' => (int) $done->size,
             'size' => (int) $done->size,
-            'item' => $file === null ? null : FileItem::from($file),
+            'item' => $file === null ? null : $this->itemJson(request(), $file),
         ];
     }
 
@@ -255,7 +269,7 @@ class UploadsController extends ApiController
             $extra = $e->extra;
             $id = is_array($extra['existing'] ?? null) ? ($extra['existing']['id'] ?? null) : null;
             $row = is_string($id) ? FileItem::select(File::query())->whereKey($id)->first() : null;
-            $extra['existing'] = $row === null ? null : FileItem::from($row);
+            $extra['existing'] = $row === null ? null : $this->itemJson(request(), $row);
 
             throw new ApiProblem($e->status, $e->reason, $e->getMessage(), $extra, [], $e);
         } catch (PathBlocked $e) {
@@ -267,11 +281,16 @@ class UploadsController extends ApiController
         }
     }
 
-    private function user(Request $request): User
+    /**
+     * Whose tree the upload goes into: the user's, or the owner of a folder
+     * shared with the user for editing (403 permission_denied for one
+     * shared for viewing only).
+     */
+    private function owner(Request $request, ?string $parentId): User
     {
-        /** @var User $user */
-        $user = $request->user();
+        $user = $this->user($request);
+        $ownerId = $this->writableOwner($request, $parentId);
 
-        return $user;
+        return $ownerId === (int) $user->getKey() ? $user : User::query()->findOrFail($ownerId);
     }
 }

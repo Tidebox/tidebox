@@ -9,6 +9,214 @@ The Android app has its own changelog in its repository.
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-19
+
+### Fixed
+
+- WebDAV answered every request with an error after the 0.4.0 update:
+  sabre/dav 4.7.1, taken in with the security update of the
+  dependencies, added the `Depth` argument to folder copies. Copies of a
+  whole folder work as before; a copy with a finite `Depth` (such as `0`,
+  the folder alone) now honours it.
+
+## [0.4.0] - 2026-12-18
+
+### Added
+
+- Admin role, the first step towards more than one account per server
+  (families, small teams). New column `users.is_admin` (default false); the
+  migration makes the oldest existing account an admin, so a one-person
+  install keeps working exactly as before. The first account made by
+  `/setup` or by `php artisan tidebox:user` is an admin;
+  `tidebox:user <email> --admin` / `--no-admin` changes the role and
+  refuses to leave the installation without an admin.
+- Personal storage quota per account: new column `users.storage_quota`
+  (bytes, null = none), set with `tidebox:user <email> --quota=<GB>`
+  (`0` or `none` removes it). A write is refused when it would exceed the
+  account's quota or the server allocation, counted across all accounts.
+  Set it on the Users page (below) or from the shell.
+- Settings > Users, for admins only (403 for members, hidden from their
+  settings): every account with its role, state (active, disabled, being
+  deleted) and space used against its personal quota, the invites nobody
+  used yet, and the space every account uses against the server
+  allocation. From there an admin changes a role (the installation always
+  keeps an active admin, the same rule as `tidebox:user --no-admin`),
+  sets or clears a personal quota, disables or enables an account, makes
+  a password reset link and deletes an account. Every action that
+  changes an account or makes a link asks for a recent password
+  confirmation, like the page itself.
+- Invites: "Invite someone" makes a one-time link `/invite/{token}`
+  (valid 7 days) with an optional e-mail and name, the role and the
+  personal quota. The admin copies it and sends it themselves: the server
+  sends no mail. The link is shown once (only its SHA-256 is stored); a
+  lost link is replaced with "Make a new link", which voids the old one;
+  invites can be revoked. The invite page is for guests only, rate
+  limited, and creates the account, signs the person in and opens the
+  welcome wizard (numbered "Step 1 of 3": the two `/setup` steps do not
+  apply). An admin invite stops working once the admin who made it is
+  demoted or disabled (their open invites are revoked then). Open
+  registration stays closed.
+- Password reset links: an admin makes a one-time link `/reset/{token}`
+  (valid 24 hours, stored hashed) for an account whose owner forgot the
+  password. Setting the new password signs the account out of every
+  browser; paired phones and WebDAV app passwords keep working unless the
+  admin ticks "Also sign out phones and apps" when making the link (for a
+  lost or stolen device), which removes them at once. Disabling an
+  account revokes its open reset links. Reset by e-mail stays closed.
+- Disabled accounts: new column `users.disabled_at`. A disabled account
+  cannot sign in (password, passkey, quick sign-in), its browser sessions
+  are signed out (the sign-in page says why, as a warning), its device
+  tokens get `403 account_disabled` on the mobile API (new capability
+  flag `features.account_disabled_error`; temporary, the app keeps its
+  token), its WebDAV app passwords and the app's signed download links
+  are refused, and its public links answer 404, until an admin enables
+  it again. Nothing is deleted.
+  Admins cannot disable themselves or the last active admin.
+- Deleting an account: only a disabled one, after typing its e-mail
+  address. A queued job (new column `users.deleting_at`, shown as
+  "Deletion in progress") deletes its files, versions, trash, shares,
+  albums, devices, app passwords and upload sessions the way the trash
+  purge does, then removes what is left in the account's own folders of
+  the blob store (`cloudspace/{uid}/`, `previews/{uid}/`) only when no
+  other row points into them. Runs on the `default` queue, once per
+  account (asking again while it runs queues nothing). Needs a queue
+  worker. Admins cannot delete themselves.
+- New table `account_links` (invite and password reset links) and the
+  daily `tidebox:prune-account-links` (04:45, `routes/schedule/users.php`),
+  which deletes links that expired or were used more than 30 days ago.
+- Sharing with people of the same server: Share now has a "People" tab
+  next to "Link". The owner searches the active accounts by name or
+  e-mail and gives each one "Can view" (browse, preview, download, ZIP,
+  copy into their own files) or "Can edit" (also upload, create folders,
+  rename, move inside the shared folder, save in the editor, restore
+  versions, delete into the owner's trash), changes it or removes it.
+  Everything inside stays the owner's and counts against the owner's
+  storage. Sharing, public links, moving or deleting the shared item
+  itself, stars and deleting versions stay with the owner; there is no
+  resharing. Items shared with people show a people badge in the
+  listings, their people in the details panel, and a "Shared with
+  people" list on the Sharing page.
+- "Shared with me" in the sidebar: what other accounts shared with you,
+  with the owner and your access. Shared folders open in the normal file
+  listing (the path starts at the shared folder, actions follow your
+  access) and "Remove from my list" gives an item back. Search finds
+  items inside shared folders and says whose they are; photos, the
+  duplicate finder, recent, starred and storage figures stay your own.
+  A disabled or deleted account neither reaches nor shares anything, and
+  deleting an account removes the shares it gave and received. WebDAV
+  still shows each account only its own files; the mobile API reaches
+  shared items too (below). Migration: new table `file_grants` and a
+  nullable column `upload_sessions.uploaded_by` (additive).
+- How people sharing behaves at the edges: when a folder and a folder
+  inside it are both shared with the same person, the higher access
+  wins; moving a shared item to the trash hides it from its people, and
+  restoring it restores its shares. Earlier versions of a shared file are
+  listed and downloaded only with "Can edit". Saves, replacing uploads
+  and copies by someone a file is shared with always coalesce (at most one
+  new version per `TIDEBOX_VERSIONS_MIN_INTERVAL`), so they cannot push
+  the owner's older versions out faster than normal editing. Uploads
+  someone has open into your folders count against your storage; together
+  they may reserve at most half of the room you have left, and they are
+  cancelled as soon as their share is removed, narrowed to "Can view" or
+  left. An item you cannot reach answers 404, as if it did not exist.
+  Known limitation: the server does not yet record which person changed
+  a shared file.
+- Mobile API: people sharing for the apps (capability `people_sharing`).
+  `GET /api/v1/shared` lists what other accounts shared with the device's
+  account, with `owner`, `permission` and `shared_at`. Folder listings,
+  file details, downloads (ranges too), thumbnails and previews accept
+  shared items; with "Can edit" also uploads, new folders, rename, move
+  inside the shared tree, delete into the owner's trash and versions, with
+  the same rules and limits as the web app (the owner's quota, the
+  uploader recorded). Copying a shared item into your own files works
+  with "Can view". Shared items carry `owner`, `can` and `permission`
+  (and `parent_id` null on the shared item itself); your own items are
+  unchanged. A reachable item the share does not allow
+  this for answers `403 permission_denied` (new code); anything else
+  stays `404`. Stars, public and signed links, photos, the trash list and
+  the changes feed stay the owner's own; search finds shared items by
+  name only with `shared=1`. WebDAV stays owner-only.
+- `docs/users.md`, a guide for whoever runs a server with several
+  accounts: roles and the last-admin rule, invite and reset links, the
+  two-level storage quota with examples, disabling versus deleting,
+  sharing between accounts, recovery with `tidebox:user` and what stays
+  admin-only. The install, operations and restore guides no longer
+  describe Tidebox as single-user.
+
+### Changed
+
+- `TIDEBOX_STORAGE_QUOTA` (and Settings > Storage > Space for Tidebox) is
+  now the server allocation: what Tidebox may use on the disk for every
+  account together, no longer a limit per account. With one account
+  nothing changes. The allocation can no longer be set below what all
+  accounts store together.
+- Server-wide settings are for admins only: Settings > Storage shows the
+  server disk and Space for Tidebox to admins only, and only they can
+  change the allocation. Members are not told the server's free disk
+  space anywhere: without a limit the sidebar and Settings > Storage show
+  no free figure, WebDAV reports the "unknown" available size, and
+  `GET /api/v1/storage` answers `disk_free` and `disk_reserve` as `null`; Settings > Backups is hidden and answers 403 to
+  members; Settings > Intelligence no longer shows members the address of
+  the ML service or the setup commands (with the server's paths and
+  shell), but they keep their own switches, pause and progress. The
+  welcome wizard of a member skips trash retention and versions kept,
+  which apply to the whole server.
+- The storage figures (sidebar, Settings > Storage, WebDAV quota) and the
+  mobile API's `quota` of `GET /api/v1/storage` and
+  `limits.storage_quota` of `GET /api/v1/capabilities` now mean the
+  account's effective limit: its personal quota or what the server
+  allocation leaves it (its own usage plus the space still free in the
+  shared allocation), whichever is smaller. With one account this is the
+  allocation, as before; a member's figure moves as the other accounts
+  fill the shared space. `limits.storage_quota` is `0` when the request
+  has no valid device token.
+- A write refused because the shared allocation is full says that
+  Tidebox's space on this server is full instead of blaming the account's
+  quota (the API code stays `quota_exceeded`).
+- E-mail addresses are unique whatever their case and are stored
+  lowercase (setup, invites, Settings > Profile, `tidebox:user`). The
+  migration lowercases existing addresses and adds a unique index on
+  `lower(email)`; it stops, changing nothing, if two accounts have
+  addresses that differ only in case, and lists their ids to fix first.
+- Upload sessions that are open but not finished count against the
+  shared allocation for every account, so two accounts can no longer
+  start uploads that together do not fit and lose the second one at the
+  end.
+- Smart search analysis (`tidebox:ml-scan`) takes the accounts in turns
+  of up to 10 photos each instead of one account after the other, so one
+  large library no longer uses every run while the other accounts wait.
+  Each run starts with the account after the one served last, so even a
+  very small budget (`--limit`, `--seconds`) reaches every account.
+  `--chunk` is now the size of a turn (default 10, was 100 rows per
+  query).
+
+### Security
+
+- Quick sign-in: on a server with more than one account, a request opened
+  without an e-mail (bound to nobody) is no longer listed to every
+  account's phones and can no longer be approved or denied by id; only its
+  secret (scanning the QR code or the `/q/` link) reaches it. With one
+  account nothing changes.
+- Backups are managed by admins (the `is_admin` role) instead of whichever
+  account has the lowest id.
+- Dependency updates for published security advisories, all within the
+  current major versions (no configuration change):
+  - Server: Laravel 13.48 (request validation and JSON body denial of
+    service, open redirect, URL injection through forwarded headers),
+    Symfony 7.4.27 (crafted multipart uploads, Cache-Control header ReDoS),
+    the passkey stack (WebAuthn, CBOR and X.509 parsing that a crafted
+    passkey could make hang or mis-validate), Guzzle 7.19 and PSR-7 2.13
+    (proxy and host handling on outgoing requests, such as to the ML
+    service), CommonMark 2.10 (Markdown denial of service).
+  - Web app: DOMPurify 3.5.1 (sanitiser bypasses; it cleans the Markdown
+    and Word previews), the XML parser behind Word previews (a crafted
+    `.docx` could freeze the viewer's tab), axios 1.22, vue-i18n 11.5 and
+    Vue 3.5.48.
+  - Build tools: Vite 8.4 fixes development-server flaws (files outside
+    the project readable, remote code execution when the dev server is
+    exposed on the network). They never affected the built app that
+    Tidebox serves, only a machine running `npm run dev`.
+
 ## [0.3.0] - 2026-12-18
 
 ### Added
@@ -500,6 +708,8 @@ was built before versioning started and is listed here as one release.
   a strict Content Security Policy, rate limits on sign-in, public shares and
   WebDAV, quota and free-disk limits enforced while streaming.
 
-[Unreleased]: https://github.com/tidebox/tidebox/compare/v0.3.0...main
+[Unreleased]: https://github.com/tidebox/tidebox/compare/v0.4.1...main
+[0.4.1]: https://github.com/tidebox/tidebox/releases/tag/v0.4.1
+[0.4.0]: https://github.com/tidebox/tidebox/releases/tag/v0.4.0
 [0.3.0]: https://github.com/tidebox/tidebox/releases/tag/v0.3.0
 [0.2.0]: https://github.com/tidebox/tidebox/releases/tag/v0.2.0

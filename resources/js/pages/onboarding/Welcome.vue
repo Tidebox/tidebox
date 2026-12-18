@@ -24,7 +24,8 @@ import { index as connections } from '@/routes/app-passwords';
 import type { AndroidAppRelease, DavConnection } from '@/types/auth';
 
 /**
- * First-run wizard, steps 3 to 5, right after the account was created:
+ * First-run wizard, right after the account was created (steps 3 to 5
+ * after /setup, 1 to 3 otherwise):
  * security (passkey, two-step verification), features (smart search,
  * trash, versions), devices (the phone app, a computer over WebDAV).
  * Every step can be skipped. The step survives the reloads that the
@@ -32,11 +33,15 @@ import type { AndroidAppRelease, DavConnection } from '@/types/auth';
  * all" opens the files page for good.
  */
 const props = defineProps<{
+    /** The account was just made on /setup (wizard steps 1 and 2). */
+    afterSetup: boolean;
     security: ManageTwoFactorProps & ManagePasskeysProps;
     features: {
         /** The ML service is installed (TIDEBOX_ML_URL set). */
         ml: boolean;
         mlOn: boolean;
+        /** An admin: trash and versions (server-wide) are chosen here. */
+        server: boolean;
         trashDays: number;
         trashChoices: number[];
         versionsKeep: number;
@@ -70,8 +75,13 @@ watch(step, (value) => {
     window.scrollTo({ top: 0 });
 });
 
-/** 3, 4, 5: steps 1 and 2 were /setup. */
-const current = computed(() => STEPS.indexOf(step.value) + 3);
+/**
+ * Right after /setup (its steps 1 and 2) these are steps 3 to 5; an
+ * account made otherwise (an invite, tidebox:user) counts them 1 to 3.
+ */
+const current = computed(
+    () => STEPS.indexOf(step.value) + (props.afterSetup ? 3 : 1),
+);
 
 const mlOn = ref(props.features.mlOn);
 const trashDays = ref(props.features.trashDays);
@@ -99,8 +109,11 @@ function submitFeatures(): void {
         saveFeatures.url(),
         {
             ml: props.features.ml ? mlOn.value : undefined,
-            trash_days: trashDays.value,
-            versions_keep: versionsKeep.value,
+            // Server-wide: only an admin's wizard sends them.
+            trash_days: props.features.server ? trashDays.value : undefined,
+            versions_keep: props.features.server
+                ? versionsKeep.value
+                : undefined,
         },
         {
             preserveScroll: true,
@@ -128,7 +141,7 @@ function done(): void {
 <template>
     <Head :title="t('onboarding.welcome.headTitle')" />
 
-    <WizardSteps :current="current" />
+    <WizardSteps :current="current" :without-setup="!afterSetup" />
 
     <!-- 3 · Security -->
     <div v-if="step === 'security'" class="grid gap-6" data-welcome="security">
@@ -187,6 +200,7 @@ function done(): void {
         </SettingsSection>
 
         <SettingsSection
+            v-if="features.server"
             :title="t('onboarding.features.trash')"
             :description="t('onboarding.features.trashHint')"
             padded
@@ -213,6 +227,7 @@ function done(): void {
         </SettingsSection>
 
         <SettingsSection
+            v-if="features.server"
             :title="t('onboarding.features.versions')"
             :description="t('onboarding.features.versionsHint')"
             padded

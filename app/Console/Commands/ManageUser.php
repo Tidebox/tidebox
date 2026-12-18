@@ -2,36 +2,42 @@
 
 namespace App\Console\Commands;
 
+use App\Exceptions\Users\AccountActionRefused;
 use App\Models\User;
+use App\Services\Users\AccountManager;
+use App\Services\Users\UserSessions;
 use Illuminate\Console\Command;
-use Illuminate\Contracts\Encryption\DecryptException;
-use Illuminate\Database\Query\Builder;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
+use Illuminate\Support\Number;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
 use Throwable;
 
 /**
- * The owner's way to create and recover the account from the shell.
+ * The way to create and recover accounts from the shell.
  *
- * Tidebox is a single-owner installation: the web interface offers no
- * registration, no "forgot password" and no account deletion, so everything
- * that would need them is done here, by whoever has shell access to the
- * server.
+ * The web interface offers no registration and no "forgot password" by
+ * e-mail (admins invite people and make password reset links under
+ * Settings > Users), so recovering an account is done here, by whoever
+ * has shell access to the server.
  *
  *   php artisan tidebox:user me@example.com --name="Me"
- *       creates the account (asks for the password twice, hidden)
+ *       creates the account (asks for the password twice, hidden); the
+ *       first account of the installation is an admin
  *   php artisan tidebox:user me@example.com
  *       shows the state of the account
  *   php artisan tidebox:user me@example.com --reset-password
  *       sets a new password and signs the account out everywhere
  *   php artisan tidebox:user me@example.com --disable-2fa
  *       removes two-factor authentication and every passkey
+ *   php artisan tidebox:user me@example.com --admin | --no-admin
+ *       makes the account an admin or a member (never leaves no active
+ *       admin; the same rule as Settings > Users, AccountManager)
+ *   php artisan tidebox:user me@example.com --quota=50 | --quota=none
+ *       sets or clears the account's personal storage quota, in GB
  *
  * The command never deletes an account and never touches a file.
  */
@@ -45,9 +51,15 @@ class ManageUser extends Command
         {--reset-password : Set a new password and sign the account out everywhere}
         {--disable-2fa : Remove two-factor authentication and every passkey of the account}
         {--password-stdin : Read the password from standard input (one line) instead of asking for it}
+        {--admin : Make the account an admin of the installation}
+        {--no-admin : Make the account a member (another admin must remain)}
+        {--quota= : Personal storage quota in GB (0 or "none" removes it)}
         {--force : Allow creating the account although another account already exists}';
 
-    protected $description = 'Create the owner account, show its state, reset its password or remove its two-factor authentication';
+    protected $description = 'Create an account, show its state, reset its password, remove its two-factor authentication, set its role or storage quota';
+
+    /** Bytes in the GB of --quota (the GiB of Settings > Storage). */
+    private const GIB = 1024 ** 3;
 
     public function handle(): int
     {
@@ -67,11 +79,59 @@ class ManageUser extends Command
             }
         }
 
+        if ($this->option('admin') && $this->option('no-admin')) {
+            $this->error('Use either --admin or --no-admin, not both.');
+
+            return self::INVALID;
+        }
+
+        $quota = $this->quotaOption();
+
+        if ($quota === false) {
+            return self::INVALID;
+        }
+
         $user = $this->findUser($email);
 
         return $user === null
-            ? $this->createUser($email, $name)
-            : $this->updateUser($user, $name);
+            ? $this->createUser($email, $name, $quota)
+            : $this->updateUser($user, $name, $quota);
+    }
+
+    /**
+     * --quota in bytes: null when not given, 0 to remove the quota, false
+     * after printing why the value is not usable.
+     */
+    private function quotaOption(): int|false|null
+    {
+        $raw = $this->option('quota');
+
+        if ($raw === null) {
+            return null;
+        }
+
+        $raw = Str::lower(trim((string) $raw));
+
+        if ($raw === 'none') {
+            return 0;
+        }
+
+        if (! is_numeric($raw) || (float) $raw < 0 || (float) $raw > 1024 ** 2) {
+            $this->error('--quota must be a number of GB (for example 50 or 0.5), or 0 / none to remove it.');
+
+            return false;
+        }
+
+        $bytes = (int) round((float) $raw * self::GIB);
+
+        // A positive value that rounds to nothing would silently mean "no quota".
+        if ($bytes === 0 && (float) $raw > 0) {
+            $this->error('--quota is too small: use 0 or none to remove the quota.');
+
+            return false;
+        }
+
+        return $bytes;
     }
 
     /**
@@ -84,9 +144,16 @@ class ManageUser extends Command
             ?? User::query()->whereRaw('lower(email) = ?', [$email])->orderBy('id')->first();
     }
 
-    private function createUser(string $email, ?string $name): int
+    private function createUser(string $email, ?string $name, ?int $quota): int
     {
         $existing = User::query()->orderBy('id')->pluck('email');
+
+        // The first account runs the installation: it cannot be a member.
+        if ($existing->isEmpty() && $this->option('no-admin')) {
+            $this->error('The first account of the installation is always an admin: run the command without --no-admin.');
+
+            return self::INVALID;
+        }
 
         if ($existing->isNotEmpty() && ! $this->option('force')) {
             $this->error("No account has the address {$email}, and this installation already has an account:");
@@ -100,8 +167,8 @@ class ManageUser extends Command
             }
 
             $this->line('');
-            $this->line('Tidebox is meant for a single owner. If the address above is the one you wanted,');
-            $this->line('run the command again with it. To really create a second account, add --force.');
+            $this->line('If the address above is the one you wanted, run the command again with it.');
+            $this->line('To really create another account (a member, unless --admin), add --force.');
 
             return self::FAILURE;
         }
@@ -132,9 +199,16 @@ class ManageUser extends Command
             'password' => $password,
             // The instance sends no mail: the address counts as verified.
             'email_verified_at' => now(),
+            'is_admin' => $existing->isEmpty() || (bool) $this->option('admin'),
+            'storage_quota' => $quota ?: null,
         ])->save();
 
-        $this->info("Account created: {$user->name} <{$user->email}>.");
+        $this->info("Account created: {$user->name} <{$user->email}>"
+            .($user->is_admin ? ', admin.' : ', member.'));
+
+        if ($quota) {
+            $this->line('Storage quota: '.Number::fileSize($quota, 1).'.');
+        }
         $this->line('Sign in at '.rtrim((string) config('app.url'), '/').'/login');
 
         if ($this->option('disable-2fa')) {
@@ -144,16 +218,29 @@ class ManageUser extends Command
         return self::SUCCESS;
     }
 
-    private function updateUser(User $user, ?string $name): int
+    private function updateUser(User $user, ?string $name, ?int $quota): int
     {
         $resetPassword = (bool) $this->option('reset-password');
         $disableTwoFactor = (bool) $this->option('disable-2fa');
         $rename = $name !== null && $name !== $user->name;
+        $role = match (true) {
+            (bool) $this->option('admin') => true,
+            (bool) $this->option('no-admin') => false,
+            default => null,
+        };
 
-        if (! $resetPassword && ! $disableTwoFactor && ! $rename) {
+        if (! $resetPassword && ! $disableTwoFactor && ! $rename && $role === null && $quota === null) {
             $this->showStatus($user);
 
             return self::SUCCESS;
+        }
+
+        // The installation always keeps an active admin: checked before
+        // anything is changed (and again under the lock, AccountManager).
+        if ($role === false && $user->is_admin && ! $this->accounts()->otherActiveAdminExists($user)) {
+            $this->error("{$user->email} is the only active admin: make another account an admin first (--admin).");
+
+            return self::FAILURE;
         }
 
         // The password is asked before anything is changed, so a cancelled
@@ -168,9 +255,56 @@ class ManageUser extends Command
             }
         }
 
+        // Name, quota and role in one transaction, before the password and
+        // two-factor changes: a refused role change (the last admin, seen
+        // under the lock) leaves the account exactly as it was.
+        $wasAdmin = (bool) $user->is_admin;
+
+        try {
+            DB::transaction(function () use ($user, $rename, $name, $quota, $role): void {
+                // The shared rule: two runs (or a run and the web page) at
+                // once cannot demote the last two admins.
+                if ($role !== null) {
+                    $this->accounts()->setRole($user, $role);
+                }
+
+                $changes = array_filter([
+                    'name' => $rename ? $name : null,
+                    'storage_quota' => $quota,
+                ], fn ($value) => $value !== null);
+
+                if ($changes !== []) {
+                    if (array_key_exists('storage_quota', $changes)) {
+                        $changes['storage_quota'] = $changes['storage_quota'] ?: null;
+                    }
+
+                    $user->forceFill($changes)->save();
+                }
+            });
+        } catch (AccountActionRefused $e) {
+            $this->error($e->reason === AccountActionRefused::LAST_ADMIN
+                ? "{$user->email} is the only active admin: make another account an admin first (--admin)."
+                : $e->getMessage());
+
+            return self::FAILURE;
+        }
+
         if ($rename) {
-            $user->forceFill(['name' => $name])->save();
             $this->info("Name changed to {$user->name}.");
+        }
+
+        if ($quota !== null) {
+            $this->info($quota
+                ? "Storage quota of {$user->email}: ".Number::fileSize($quota, 1).'.'
+                : "{$user->email} has no personal storage quota any more.");
+        }
+
+        if ($role !== null) {
+            $this->info(match (true) {
+                $role === $wasAdmin => $role ? "{$user->email} is already an admin." : "{$user->email} is already a member.",
+                $role => "{$user->email} is now an admin.",
+                default => "{$user->email} is now a member.",
+            });
         }
 
         if ($password !== null) {
@@ -182,6 +316,16 @@ class ManageUser extends Command
         }
 
         return self::SUCCESS;
+    }
+
+    private function accounts(): AccountManager
+    {
+        return app(AccountManager::class);
+    }
+
+    private function sessions(): UserSessions
+    {
+        return app(UserSessions::class);
     }
 
     private function resetPassword(User $user, string $password): void
@@ -205,7 +349,7 @@ class ManageUser extends Command
 
         $this->info("Password changed for {$user->email}.");
 
-        $sessions = $this->forgetSessions($user);
+        $sessions = $this->sessions()->forget($user);
 
         if ($sessions === null) {
             $driver = (string) config('session.driver');
@@ -254,18 +398,25 @@ class ManageUser extends Command
             ['Name', (string) $user->name],
             ['E-mail', (string) $user->email],
             ['Created', $user->created_at?->toDateTimeString() ?? '-'],
+            ['Role', $user->is_admin ? 'admin' : 'member'],
+            ['Status', match (true) {
+                $user->isBeingDeleted() => 'being deleted',
+                $user->isDisabled() => 'disabled since '.$user->disabled_at?->toDateTimeString(),
+                default => 'active',
+            }],
+            ['Storage quota', $user->storage_quota ? Number::fileSize((int) $user->storage_quota, 1) : 'none'],
             ['Two-factor', $twoFactor],
             ['Passkeys', Schema::hasTable('passkeys') ? (string) $user->passkeys()->count() : '0'],
         ];
 
-        $sessions = $this->countSessions($user);
+        $sessions = $this->sessions()->count($user);
 
         if ($sessions !== null) {
             $rows[] = ['Signed-in browsers', (string) $sessions];
         }
 
         $this->table(['Account', ''], $rows);
-        $this->line('Nothing was changed. Options: --name=..., --reset-password, --disable-2fa.');
+        $this->line('Nothing was changed. Options: --name=..., --reset-password, --disable-2fa, --admin, --no-admin, --quota=<GB|none>.');
     }
 
     /**
@@ -383,105 +534,5 @@ class ManageUser extends Command
         $name = Str::of($local)->replace(['.', '_', '-', '+'], ' ')->squish()->title()->toString();
 
         return $name !== '' ? $name : $email;
-    }
-
-    /**
-     * Remove every session of the account. Returns how many were removed, or
-     * null when the session store cannot be searched by account.
-     */
-    private function forgetSessions(User $user): ?int
-    {
-        return match ((string) config('session.driver')) {
-            'database' => $this->databaseSessions($user)?->delete(),
-            'file' => $this->fileSessions($user, delete: true),
-            'array' => 0,
-            default => null,
-        };
-    }
-
-    private function countSessions(User $user): ?int
-    {
-        return match ((string) config('session.driver')) {
-            'database' => $this->databaseSessions($user)?->count(),
-            'file' => $this->fileSessions($user, delete: false),
-            default => null,
-        };
-    }
-
-    private function databaseSessions(User $user): ?Builder
-    {
-        $connection = config('session.connection');
-        $table = (string) config('session.table', 'sessions');
-
-        if (! Schema::connection($connection)->hasTable($table)) {
-            return null;
-        }
-
-        return DB::connection($connection)->table($table)->where('user_id', $user->getAuthIdentifier());
-    }
-
-    /**
-     * Count (and optionally delete) the session files that belong to the
-     * account. A session file holds the whole session; the signed-in user is
-     * stored under the guard's own key.
-     */
-    private function fileSessions(User $user, bool $delete): ?int
-    {
-        $directory = (string) config('session.files');
-
-        if ($directory === '' || ! is_dir($directory)) {
-            return 0;
-        }
-
-        $guard = Auth::guard((string) config('fortify.guard', 'web'));
-
-        if (! method_exists($guard, 'getName')) {
-            return null;
-        }
-
-        $key = $guard->getName();
-        $json = config('session.serialization', 'php') === 'json';
-        $encrypted = (bool) config('session.encrypt', false);
-        $found = 0;
-
-        foreach (scandir($directory) ?: [] as $entry) {
-            $path = $directory.DIRECTORY_SEPARATOR.$entry;
-
-            if ($entry === '.' || $entry === '..' || str_starts_with($entry, '.') || ! is_file($path)) {
-                continue;
-            }
-
-            $raw = @file_get_contents($path);
-
-            if (! is_string($raw) || $raw === '') {
-                continue;
-            }
-
-            if ($encrypted) {
-                try {
-                    $raw = Crypt::decrypt($raw);
-                } catch (DecryptException) {
-                    continue;
-                }
-            }
-
-            $data = $json
-                ? json_decode((string) $raw, true)
-                : @unserialize((string) $raw, ['allowed_classes' => false]);
-
-            if (! is_array($data) || ! array_key_exists($key, $data)) {
-                continue;
-            }
-
-            if ((string) $data[$key] !== (string) $user->getAuthIdentifier()) {
-                continue;
-            }
-
-            if (! $delete || @unlink($path)) {
-                $found++;
-            }
-        }
-
-        return $found;
     }
 }

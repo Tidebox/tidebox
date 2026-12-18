@@ -1,0 +1,131 @@
+{
+    "nav": "Users",
+    "navHint": "Accounts and invites",
+    "title": "Users",
+    "description": "Everyone who can sign in to this server: invite people, choose their role and how much space they get.",
+    "summary": {
+        "accounts": "{n} account | {n} accounts",
+        "active": "{n} active",
+        "invites": "{n} invite pending | {n} invites pending",
+        "allocation": "{used} of {total} used by everyone",
+        "noAllocation": "{used} used by everyone, no server limit",
+        "allocationLabel": "Space for Tidebox, every account together"
+    },
+    "list": {
+        "title": "Accounts",
+        "invitesTitle": "Invites",
+        "invitesHint": "Links that nobody has used yet. A link is shown only once: if it got lost, make a new one."
+    },
+    "you": "You",
+    "role": {
+        "label": "Role",
+        "admin": "Administrator",
+        "member": "User",
+        "adminHint": "Manages the server: users, space for Tidebox, backups and server settings.",
+        "memberHint": "Has their own files, photos and shares."
+    },
+    "status": {
+        "active": "Active",
+        "disabled": "Disabled",
+        "deleting": "Deletion in progress",
+        "pending": "Invite pending",
+        "expired": "Invite expired"
+    },
+    "usage": {
+        "ofQuota": "{used} of {quota}",
+        "noLimit": "{used}, no limit",
+        "barLabel": "Space used by {name}"
+    },
+    "menu": {
+        "more": "More actions for {name}",
+        "makeAdmin": "Make administrator",
+        "makeMember": "Make user",
+        "quota": "Storage limit",
+        "passwordLink": "Password reset link",
+        "disable": "Disable",
+        "enable": "Enable",
+        "delete": "Delete account",
+        "copyAgain": "Make a new link",
+        "revoke": "Revoke invite"
+    },
+    "invite": {
+        "button": "Invite someone",
+        "title": "Invite someone",
+        "description": "Tidebox makes a link that creates the account. Copy it and send it yourself: this server sends no e-mail.",
+        "email": "E-mail (optional)",
+        "emailHint": "When filled in, the person cannot change it.",
+        "name": "Name (optional)",
+        "namePlaceholder": "Shown on the invite page",
+        "submit": "Create link",
+        "submitting": "Creating…",
+        "noEmail": "No e-mail set",
+        "validUntil": "Valid until {date}",
+        "expiredOn": "Expired on {date}"
+    },
+    "quota": {
+        "label": "Storage limit",
+        "none": "No limit",
+        "custom": "Custom…",
+        "customLabel": "Limit in GB",
+        "hint": "The space for Tidebox on the server, shared by every account, applies as well.",
+        "title": "Storage limit of {name}",
+        "description": "How much {name} can store, versions and trash included. Files already stored are never removed.",
+        "save": "Save",
+        "saving": "Saving…",
+        "gb": "{n} GB"
+    },
+    "link": {
+        "inviteTitle": "Invite link ready",
+        "resetTitle": "Password reset link ready",
+        "inviteText": "Send this link to {who}. It works once, until {date}.",
+        "resetText": "Send this link to {who}. It works once, until {date}. Using it signs {who} out of every browser; paired phones and WebDAV apps stay connected.",
+        "someone": "the person you invite",
+        "once": "This is the only time the link is shown.",
+        "copy": "Copy link",
+        "copied": "Copied",
+        "copyFailed": "The link could not be copied: select it and copy it by hand.",
+        "done": "Done",
+        "resetTextSignedOut": "Send this link to {who}. It works once, until {date}. Using it signs {who} out of every browser. Paired phones and WebDAV apps were signed out already: connect them again after the new password is set."
+    },
+    "confirm": {
+        "disableTitle": "Disable {name}?",
+        "disableText": "{name} is signed out everywhere and cannot sign in, sync or use public links until you enable the account again. Nothing is deleted.",
+        "disable": "Disable",
+        "disabling": "Disabling…",
+        "deleteTitle": "Delete {name}?",
+        "deleteText": "Every file, version, item in the trash, share, album and device of {name} is deleted for good. This cannot be undone.",
+        "deleteType": "Type {email} to confirm",
+        "delete": "Delete for good",
+        "deleting": "Deleting…",
+        "deleteOnlyDisabled": "Only a disabled account can be deleted: disable it first. Two steps, so an account is never deleted by mistake.",
+        "revokeTitle": "Revoke this invite?",
+        "revokeText": "The link stops working at once.",
+        "revoke": "Revoke",
+        "renewTitle": "Make a new link?",
+        "renewText": "The link sent before stops working, and the new one is valid for {days} days.",
+        "renew": "Make new link",
+        "resetTitle": "Make a password reset link for {name}?",
+        "resetText": "The link works once, for {hours} hours. An earlier link for {name} stops working.",
+        "resetSignOut": "Also sign out phones and apps",
+        "resetSignOutHint": "Removes the paired phones and the WebDAV app passwords of {name} now, for a lost or stolen device. Otherwise they keep working.",
+        "reset": "Make link",
+        "resetting": "Making the link…"
+    },
+    "invitation": {
+        "headTitle": "Invitation",
+        "title": "You are invited to Tidebox",
+        "description": "On {server}. Create your account to start.",
+        "submit": "Create account",
+        "invalidTitle": "This invite link does not work",
+        "invalidText": "It may have expired or been used already. Ask whoever invited you for a new link.",
+        "toLogin": "Go to sign in"
+    },
+    "passwordLink": {
+        "headTitle": "New password",
+        "title": "Set a new password",
+        "description": "For {email}. Every browser signed in to this account is signed out.",
+        "submit": "Save password",
+        "invalidTitle": "This link does not work",
+        "invalidText": "It may have expired or been used already. Ask the administrator of this server for a new one."
+    }
+}

@@ -1,5 +1,6 @@
 import { router } from '@inertiajs/vue3';
 import type { FileActionDef } from '@/files/registry';
+import { isOwn } from '@/lib/files';
 import type { FileItem } from '@/lib/files';
 
 /**
@@ -30,7 +31,9 @@ const actions: FileActionDef[] = [
         order: 30,
         placement: 'item',
         // Folders outside the trash; the trash view has its own page.
-        visible: ({ item }) => item.type === 'folder' && !item.trashed_at,
+        // The folder gallery is part of the user's own Photos.
+        visible: ({ item }) =>
+            item.type === 'folder' && !item.trashed_at && isOwn(item),
         run: ({ item }) => router.visit(galleryHref(item)),
     },
 ];

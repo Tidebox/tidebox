@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Files;
 
 use App\Http\Controllers\Controller;
 use App\Models\File;
+use App\Models\User;
 use App\Services\FileZipper;
+use App\Services\Sharing\FileAccess;
 use DateTimeZone;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -15,7 +17,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 /**
- * Zip downloads of the owner: one folder, or a selection.
+ * Zip downloads of the owner (or of items shared with the user): one
+ * folder, or a selection.
  *
  * The archive is streamed while it is built (see FileZipper::streamTo): the
  * download starts at once and nothing is written to a temporary file. There
@@ -60,6 +63,8 @@ class ZipController extends Controller
 
     private function selection(Request $request, FileZipper $zipper): Response
     {
+        $access = app(FileAccess::class);
+
         $data = $request->validate([
             'ids' => ['required', 'array', 'min:1', 'max:'.self::MAX_ITEMS],
             'ids.*' => ['required', 'string', 'uuid'],
@@ -68,12 +73,13 @@ class ZipController extends Controller
             'ids.max' => __('zip.too_many', ['max' => self::MAX_ITEMS]),
         ]);
 
-        $ids = array_values(array_unique($data['ids']));
+        $ids = array_values(array_unique(array_map('strtolower', $data['ids'])));
 
-        $files = File::whereIn('id', $ids)
-            ->where('user_id', Auth::id())
-            ->notTrashed()
-            ->get();
+        /** @var User $user */
+        $user = Auth::user();
+
+        // The user's own items, and items of folders shared with them.
+        $files = $access->visible($user, $ids);
 
         abort_if($files->isEmpty(), 404, __('zip.nothing'));
 

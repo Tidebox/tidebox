@@ -27,8 +27,9 @@ use Illuminate\Support\Str;
  *
  * A request opened on a login page where an account's e-mail was typed is
  * bound to that account: other accounts do not see it in the pending
- * list, and by id it does not exist for them. Unbound requests are seen by
- * every paired device of this (single-owner) installation.
+ * list, and by id it does not exist for them. Unbound requests are seen
+ * by every paired device only while the installation has exactly one
+ * account; with more, they are reached by their secret alone.
  */
 class LoginRequestsController extends Controller
 {
@@ -154,7 +155,8 @@ class LoginRequestsController extends Controller
 
         // By secret anyone paired with this server may deny (the secret
         // proves the phone saw the browser); by id only the account the
-        // request is bound to, or any device while it is bound to nobody.
+        // request is bound to, or, on a one-account installation, any
+        // device while it is bound to nobody.
         [$row] = $this->find($loginRequest, self::userId($request));
 
         if ($row === null) {
@@ -176,7 +178,8 @@ class LoginRequestsController extends Controller
     /**
      * By id, a request bound to (or approved by) another account is not
      * found: the id alone proves nothing, and the pending list never
-     * showed it to this device.
+     * showed it to this device. Neither is an unbound one while the
+     * installation has more than one account (LoginRequest::isVisibleTo).
      *
      * @return array{0: LoginRequest|null, 1: bool} the request and whether
      *                                              it was found by secret
@@ -186,7 +189,7 @@ class LoginRequestsController extends Controller
         if (Str::isUuid($key)) {
             $row = LoginRequest::query()->find(strtolower($key));
 
-            if ($row !== null && $row->isForAnotherAccount($userId)) {
+            if ($row !== null && ! $row->isVisibleTo($userId)) {
                 $row = null;
             }
 

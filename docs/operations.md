@@ -108,7 +108,8 @@ git tag v1.0.0 && git push production v1.0.0
 #    password manager immediately, see "APP_KEY escrow")
 sudo cloudspace-deploy v1.0.0 --first-run
 
-# 6. the single account
+# 6. the first account (an admin; it invites the others from
+#    Settings > Users, see docs/users.md)
 sudo -u cloudspace php /opt/cloudspace/artisan tidebox:user <email>
 ```
 

@@ -229,8 +229,8 @@ class ImportTree extends Command
 
         try {
             if ($this->option('ignore-quota')) {
-                // For this process only: FileWriter and QuotaGuard read it.
-                config(['tidebox.storage_quota' => 0]);
+                // For this process only: every quota check goes through QuotaGuard.
+                QuotaGuard::ignore();
             }
 
             $this->line('Measuring what the import will add…');
@@ -308,17 +308,15 @@ class ImportTree extends Command
             }
         }
 
-        if (QuotaGuard::enforced()) {
-            $used = File::storageUsed($options->userId);
+        $left = QuotaGuard::remaining($options->userId);
 
-            if ($used + $needed > QuotaGuard::limit()) {
-                return sprintf(
-                    'The import (about %s) does not fit in the storage quota (%s used of %s). Raise TIDEBOX_STORAGE_QUOTA or run with --ignore-quota.',
-                    Number::fileSize($needed, 1),
-                    Number::fileSize($used, 1),
-                    Number::fileSize(QuotaGuard::limit(), 1),
-                );
-            }
+        if ($left !== null && $needed > $left) {
+            return sprintf(
+                'The import (about %s) does not fit in the storage quota (%s used of %s). Raise the allocation (Settings > Storage, TIDEBOX_STORAGE_QUOTA) or the account\'s quota (tidebox:user --quota), or run with --ignore-quota.',
+                Number::fileSize($needed, 1),
+                Number::fileSize(File::storageUsed($options->userId), 1),
+                Number::fileSize(QuotaGuard::limit($options->userId), 1),
+            );
         }
 
         return null;

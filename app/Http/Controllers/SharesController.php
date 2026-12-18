@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\File;
 use App\Models\Share;
 use App\Services\ShareManager;
+use App\Services\Sharing\FileGrants;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -14,7 +15,8 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * The owner's side of public links: the Sharing page, the links of one
+ * The owner's side of public links: the Sharing page (which also lists
+ * the items shared with people, see Sharing\FileGrantsController), the links of one
  * file (JSON, for the share dialog), and creating, editing and revoking.
  *
  * Writes answer JSON to the share dialog (it sends Accept: application/json)
@@ -30,7 +32,7 @@ class SharesController extends Controller
 
     public function __construct(private ShareManager $shares) {}
 
-    public function index(): Response
+    public function index(FileGrants $grants): Response
     {
         $userId = Auth::id();
         $max = max(1, (int) config('tidebox.sharing_list_max', 500));
@@ -50,13 +52,15 @@ class SharesController extends Controller
             'truncated' => $truncated,
             // Links that open today: not expired, file not in the trash.
             'counts' => $this->shares->counts((int) $userId),
+            // Items shared with people of this server, with their people.
+            'people' => $grants->ownedBy((int) $userId, $max),
         ]);
     }
 
     /** The links of one file or folder, newest first, for the share dialog. */
     public function forFile(File $file): JsonResponse
     {
-        $this->authorize('view', $file);
+        $this->authorize('share', $file);
 
         $shares = $file->shares()
             ->orderByDesc('created_at')
@@ -91,7 +95,8 @@ class SharesController extends Controller
             throw ValidationException::withMessages(['file_id' => __('sharing.validation.file_missing')]);
         }
 
-        $this->authorize('update', $file);
+        // Only the owner makes public links: never a person it is shared with.
+        $this->authorize('share', $file);
 
         $share = $this->shares->create($file, $data);
 

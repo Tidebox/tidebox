@@ -5,6 +5,10 @@ export type User = {
     avatar?: string;
     email_verified_at: string | null;
     two_factor_enabled?: boolean;
+    /** Runs the installation (storage allocation, backups, server settings). */
+    is_admin: boolean;
+    /** Personal storage quota in bytes; null: none. */
+    storage_quota: number | null;
     created_at: string;
     updated_at: string;
     [key: string]: unknown;

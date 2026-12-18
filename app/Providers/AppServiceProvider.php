@@ -4,14 +4,18 @@ namespace App\Providers;
 
 use App\Http\Middleware\PublicShareHeaders;
 use App\Http\Middleware\RestrictShareHost;
+use App\Models\User;
 use App\Services\ServerSettings;
+use App\Services\Sharing\FileAccess;
 use App\Support\Locale;
+use App\Support\QuotaGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
@@ -26,7 +30,8 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
-        //
+        // Grants and ancestors read once per request or job.
+        $this->app->scoped(FileAccess::class);
     }
 
     /**
@@ -37,9 +42,14 @@ class AppServiceProvider extends ServiceProvider
         // Settings chosen in the browser over the env ones; a worker reads
         // them again before each job, so a change reaches it without a restart.
         ServerSettings::apply();
-        Queue::before(static fn () => ServerSettings::apply());
+        Queue::before(static function (): void {
+            ServerSettings::apply();
+            // Personal quotas and the account count are read again per job.
+            QuotaGuard::forget();
+        });
 
         $this->configureDefaults();
+        $this->configureGates();
         $this->configureUrls();
         $this->configureFileTransfers();
         $this->configureRateLimiting();
@@ -126,6 +136,16 @@ class AppServiceProvider extends ServiceProvider
         if (config('tidebox.x_sendfile', false)) {
             BinaryFileResponse::trustXSendfileTypeHeader();
         }
+    }
+
+    /**
+     * "admin": the accounts that run the installation (storage allocation,
+     * backups, server-wide settings, the ML service's details). Members
+     * only ever reach their own files and settings.
+     */
+    protected function configureGates(): void
+    {
+        Gate::define('admin', static fn (User $user): bool => $user->isAdmin());
     }
 
     /**

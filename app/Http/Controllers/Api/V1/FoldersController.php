@@ -18,7 +18,9 @@ use Illuminate\Validation\Rule;
 
 /**
  * Folders: list the children of a folder, create one folder, create
- * folder paths.
+ * folder paths. (people_sharing) A folder another account shared with the
+ * user is listed with "view" and takes new folders with "edit"; what is
+ * made there is the owner's.
  */
 class FoldersController extends ApiController
 {
@@ -38,13 +40,14 @@ class FoldersController extends ApiController
             'media' => ['sometimes', 'nullable', 'string', Rule::in(['show', 'hide', 'only'])],
         ]);
 
-        $parent = $this->ownedFolder($request, $folder);
+        $parent = $this->reachableFolder($request, $folder);
+        $ownerId = $parent === null ? $this->userId($request) : (int) $parent->user_id;
         $sort = $data['sort'] ?? 'name';
         $type = $data['type'] ?? null;
         $media = $data['media'] ?? 'show';
         $hideMedia = $media === 'hide';
         $here = fn () => File::query()
-            ->where('user_id', $this->userId($request))
+            ->where('user_id', $ownerId)
             ->where('parent_id', $parent?->id)
             ->notTrashed();
 
@@ -64,8 +67,12 @@ class FoldersController extends ApiController
             'media' => $media === 'show' ? null : $media,
         ]);
 
+        if ($ownerId !== $this->userId($request)) {
+            $items = $this->annotateShared($request, $items);
+        }
+
         $body = [
-            'folder' => $parent === null ? null : FileItem::from($parent),
+            'folder' => $parent === null ? null : $this->itemJson($request, $parent),
             'items' => FileItem::collection($items),
             'next_cursor' => $next,
         ];
@@ -87,7 +94,7 @@ class FoldersController extends ApiController
             ...FolderAppearance::rules(),
         ]);
 
-        $userId = $this->userId($request);
+        $userId = $this->writableOwner($request, $data['parent_id'] ?? null);
 
         try {
             $folder = $actions->mkdir($userId, $data['parent_id'] ?? null, $data['name'], FolderAppearance::from($data));
@@ -96,11 +103,11 @@ class FoldersController extends ApiController
             $existing = $tree->liveChild($userId, $parentId, FileName::normalize($data['name']));
 
             throw new ApiProblem(409, 'name_conflict', $e->getMessage(), [
-                'existing' => $existing === null ? null : FileItem::from($this->reload($existing)),
+                'existing' => $existing === null ? null : $this->itemJson($request, $this->reload($existing)),
             ]);
         }
 
-        return response()->json(['item' => FileItem::from($this->reload($folder))], 201);
+        return response()->json(['item' => $this->itemJson($request, $this->reload($folder))], 201);
     }
 
     /** POST /api/v1/folders/ensure {parent_id, paths} */
@@ -116,7 +123,7 @@ class FoldersController extends ApiController
 
         $paths = FileTreeController::untrimmedPaths($request, $data['paths']);
 
-        $folders = $tree->ensurePaths($this->userId($request), $data['parent_id'] ?? null, $paths);
+        $folders = $tree->ensurePaths($this->writableOwner($request, $data['parent_id'] ?? null), $data['parent_id'] ?? null, $paths);
 
         // An object even when every key looks like a list index ("0", "1").
         return response()->json(['folders' => (object) $folders]);

@@ -26,14 +26,17 @@ const {
     renaming,
     isCursor,
     shared,
+    sharedPeople,
     thumb,
     isVideo,
     typeBadge,
     location,
+    locationLinked,
     dragProps,
     onThumbError,
     onRenameKeydown,
     openShare,
+    openPeople,
 } = useFileItem(() => props.item);
 
 /** Size and date under the name while their columns are hidden. */
@@ -160,7 +163,7 @@ const summary = computed(() =>
                     >{{ summary }}</span
                 >
                 <a
-                    v-if="location !== null"
+                    v-if="location !== null && locationLinked"
                     class="flex w-fit max-w-full items-center gap-1 text-[12px] text-on-surface-variant/80 hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-primary/40 focus-visible:outline-none"
                     :href="locationHref(item)"
                     :title="location"
@@ -170,6 +173,15 @@ const summary = computed(() =>
                     <Icon name="folder" :size="13" class="shrink-0" />
                     <span class="truncate">{{ location }}</span>
                 </a>
+                <span
+                    v-else-if="location !== null"
+                    class="flex w-fit max-w-full items-center gap-1 text-[12px] text-on-surface-variant/80"
+                    :title="location"
+                    data-location
+                >
+                    <Icon name="person" :size="13" class="shrink-0" />
+                    <span class="truncate">{{ location }}</span>
+                </span>
             </div>
 
             <button
@@ -182,6 +194,17 @@ const summary = computed(() =>
                 @click.stop="openShare"
             >
                 <Icon name="link" :size="16" />
+            </button>
+            <button
+                v-if="sharedPeople"
+                type="button"
+                class="flex shrink-0 rounded-lg p-1 text-primary hover:bg-surface-container"
+                :title="t('files.sharedPeopleBadge')"
+                :aria-label="t('files.sharedPeopleBadge')"
+                data-badge="shared-people"
+                @click.stop="openPeople"
+            >
+                <Icon name="group" :size="16" />
             </button>
             <!-- Type badge column: a fixed slot (empty for folders), so the
                  badges line up and the names truncate at the same edge. -->

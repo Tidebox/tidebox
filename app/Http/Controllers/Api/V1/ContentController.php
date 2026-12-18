@@ -15,26 +15,28 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * The bytes of a file: content (ranges, validators, HEAD), thumbnail,
- * preview, and the same content through a signed link.
+ * preview, and the same content through a signed link. Content, thumbnail
+ * and preview also serve items shared with the user (people_sharing);
+ * signed links stay the owner's.
  */
 class ContentController extends ApiController
 {
     /** GET|HEAD /api/v1/files/{file}/content?disposition=inline|attachment */
     public function content(Request $request, string $file): Response
     {
-        return self::send($request, $this->ownedFile($request, $file));
+        return self::send($request, $this->reachableFile($request, $file));
     }
 
     /** GET /api/v1/files/{file}/thumbnail?v= */
     public function thumbnail(Request $request, string $file): Response
     {
-        return ThumbnailResponder::respond($request, $this->ownedItem($request, $file));
+        return ThumbnailResponder::respond($request, $this->reachableItem($request, $file));
     }
 
     /** GET /api/v1/files/{file}/preview?v=: images only. */
     public function preview(Request $request, string $file): Response
     {
-        $item = $this->ownedFile($request, $file);
+        $item = $this->reachableFile($request, $file);
 
         if (! $item->isImage()) {
             throw ApiProblem::notFound('Previews exist for images only; use the content.');
@@ -47,8 +49,9 @@ class ContentController extends ApiController
      * GET|HEAD /api/v1/signed/files/{file}/content?device=&disposition=&expires=&signature=
      *
      * No token: the signature (checked by the "signed" middleware) is the
-     * ticket. The device it was made for must still be paired and own the
-     * file; otherwise it is the same 403 as a bad signature.
+     * ticket. The device it was made for must still be paired, its account
+     * enabled and not being deleted, and own the file; otherwise it is the
+     * same 403 as a bad signature.
      */
     public function signed(Request $request, string $file): Response
     {
@@ -59,6 +62,12 @@ class ContentController extends ApiController
             : null;
 
         if ($device === null || $device->isRevoked()) {
+            throw new InvalidSignatureException;
+        }
+
+        // A disabled account's links stop working, like its device tokens.
+        $owner = $device->user;
+        if ($owner === null || $owner->isDisabled() || $owner->isBeingDeleted()) {
             throw new InvalidSignatureException;
         }
 

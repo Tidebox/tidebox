@@ -8,6 +8,7 @@ import InputError from '@/components/InputError.vue';
 import PasskeyVerify from '@/components/PasskeyVerify.vue';
 import PasswordInput from '@/components/PasswordInput.vue';
 import TextLink from '@/components/TextLink.vue';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
@@ -28,6 +29,8 @@ defineOptions({
 
 const props = defineProps<{
     status?: string;
+    /** A warning, e.g. the account was disabled and signed out. */
+    notice?: string;
     canResetPassword: boolean;
 }>();
 
@@ -93,6 +96,17 @@ watch(quickLoginOpen, (open) => {
     >
         {{ status }}
     </div>
+
+    <Alert
+        v-if="notice"
+        variant="warning"
+        class="mb-4"
+        role="alert"
+        data-login-notice
+    >
+        <Icon name="person_off" :size="20" />
+        <AlertDescription>{{ notice }}</AlertDescription>
+    </Alert>
 
     <QuickLoginPanel
         v-if="quickLoginOpen"

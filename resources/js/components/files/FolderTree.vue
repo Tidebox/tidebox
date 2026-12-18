@@ -9,7 +9,9 @@ import { listFolders, transferErrorText } from '@/composables/useFileTransfer';
 import type { TreeFolder } from '@/composables/useFileTransfer';
 
 /**
- * Folder picker: the user's folders as a tree below "My Files". A level is
+ * Folder picker: the user's folders as a tree below "My Files" or, with
+ * `rootFolder`, the folders below one folder someone shared (moves inside
+ * a shared folder stay inside it). A level is
  * fetched from GET /files/folders the first time it is opened. One folder
  * can be selected (`v-model:selected`, null = nothing chosen yet).
  */
@@ -26,12 +28,15 @@ const props = withDefaults(
         expandPath?: string[];
         /** Label next to a disabled folder; default "being moved". */
         disabledLabel?: string;
+        /** The top of the tree instead of "My Files". */
+        rootFolder?: { id: string; name: string } | null;
     }>(),
     {
         disabledIds: () => [],
         markedId: undefined,
         expandPath: () => [],
         disabledLabel: undefined,
+        rootFolder: null,
     },
 );
 
@@ -54,8 +59,8 @@ function makeNode(folder: TreeFolder): TreeNode {
 }
 
 const root: TreeNode = reactive({
-    id: null,
-    name: t('files.myFiles'),
+    id: props.rootFolder?.id ?? null,
+    name: props.rootFolder?.name ?? t('files.myFiles'),
     hasChildren: true,
     hasShare: false,
     children: null,
@@ -65,7 +70,9 @@ const root: TreeNode = reactive({
 });
 
 function isDisabled(node: TreeNode): boolean {
-    return node.id !== null && props.disabledIds.includes(node.id);
+    return (
+        node !== root && node.id !== null && props.disabledIds.includes(node.id)
+    );
 }
 
 /** Fetches the folders inside a node; keeps what is already open below. */
@@ -109,7 +116,7 @@ async function load(node: TreeNode): Promise<boolean> {
 
         return existing;
     });
-    node.hasChildren = node.id === null || node.children.length > 0;
+    node.hasChildren = node === root || node.children.length > 0;
 
     return true;
 }
@@ -121,7 +128,7 @@ async function toggle(node: TreeNode): Promise<void> {
 
     if (node.expanded) {
         // The root stays open: there is nothing else to look at.
-        if (node.id !== null) {
+        if (node !== root) {
             node.expanded = false;
         }
 
@@ -165,6 +172,7 @@ provide(folderTreeKey, {
     isDisabled,
     isMarked: (node) =>
         props.markedId !== undefined && props.markedId === node.id,
+    isRoot: (node) => node === root,
     disabledLabel: () => props.disabledLabel ?? t('transfer.beingMoved'),
     select,
     toggle: (node) => void toggle(node),

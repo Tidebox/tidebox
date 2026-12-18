@@ -15,7 +15,8 @@ use Illuminate\Support\Str;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Earlier contents of a file: list, download, restore.
+ * Earlier contents of a file: list, download, restore. (people_sharing) Of
+ * a file shared with the user, with "edit" only, as in the web app.
  */
 class VersionsController extends ApiController
 {
@@ -24,13 +25,13 @@ class VersionsController extends ApiController
     /** GET /api/v1/files/{file}/versions */
     public function index(Request $request, string $file): JsonResponse
     {
-        return response()->json($this->payload($this->ownedFile($request, $file)));
+        return response()->json($this->payload($this->reachableFile($request, $file, 'edit')));
     }
 
     /** GET|HEAD /api/v1/files/{file}/versions/{version}/content */
     public function content(Request $request, string $file, string $version): Response
     {
-        $item = $this->ownedFile($request, $file);
+        $item = $this->reachableFile($request, $file, 'edit');
         $row = $this->versionOf($item, $version);
 
         if (! $row->disk_path) {
@@ -50,7 +51,7 @@ class VersionsController extends ApiController
     /** POST /api/v1/files/{file}/versions/{version}/restore */
     public function restore(Request $request, string $file, string $version): JsonResponse
     {
-        $item = $this->ownedFile($request, $file);
+        $item = $this->reachableFile($request, $file, 'edit');
         $row = $this->versionOf($item, $version);
 
         if ($item->is_trashed) {
@@ -72,7 +73,7 @@ class VersionsController extends ApiController
 
         return response()->json([
             'restored' => $row->version,
-            'item' => FileItem::from($fresh),
+            'item' => $this->itemJson($request, $fresh),
             ...$this->payload($fresh),
         ]);
     }

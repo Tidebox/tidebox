@@ -43,6 +43,7 @@ import { fileKindLabel } from '@/lib/fileKindLabel';
 import type { FileItem } from '@/lib/files';
 import { fileIcon, folderUrl, iconColor } from '@/lib/files';
 import { folderTintClass } from '@/lib/folderAppearance';
+import { personInitial } from '@/lib/shares';
 
 /**
  * ui.togglePanel('details'): what an item is, where it lives, how big it
@@ -341,8 +342,13 @@ const crumbs = computed(() => {
         return [];
     }
 
+    // Someone else's item: the path starts at the folder they shared.
+    const sharedRoot = !!data.shared;
     const steps = [
-        { id: null as string | null, name: t('files.myFiles') },
+        {
+            id: null as string | null,
+            name: sharedRoot ? t('sharedWithMe.title') : t('files.myFiles'),
+        },
         ...data.path.map((step) => ({
             id: step.id as string | null,
             name: step.name,
@@ -356,7 +362,10 @@ const crumbs = computed(() => {
         return {
             key: step.id ?? 'root',
             name: step.name,
-            href: `${folderUrl(step.id)}?${params.toString()}`,
+            href:
+                sharedRoot && step.id === null
+                    ? '/shared'
+                    : `${folderUrl(step.id)}?${params.toString()}`,
         };
     });
 });
@@ -418,6 +427,12 @@ const canOpenDialogs = computed(
 function openShare() {
     if (listed.value) {
         ui.open('share', { fileId: listed.value.id });
+    }
+}
+
+function openPeople() {
+    if (listed.value) {
+        ui.open('share', { fileId: listed.value.id, tab: 'people' });
     }
 }
 
@@ -867,7 +882,7 @@ const rowHint = 'block type-body-small text-on-surface-variant';
                         class="mt-4 flex flex-wrap gap-2"
                     >
                         <Button
-                            v-if="!shown.is_trashed"
+                            v-if="!shown.is_trashed && !shown.shared"
                             variant="tonal"
                             size="sm"
                             data-action="details-share"
@@ -884,7 +899,10 @@ const rowHint = 'block type-body-small text-on-surface-variant';
                             }}
                         </Button>
                         <Button
-                            v-if="shown.type === 'file'"
+                            v-if="
+                                shown.type === 'file' &&
+                                (!shown.shared || shown.shared.can?.edit)
+                            "
                             variant="outlined"
                             size="sm"
                             data-action="details-versions"
@@ -1197,8 +1215,115 @@ const rowHint = 'block type-body-small text-on-surface-variant';
                         </p>
                     </section>
 
+                    <!-- Shared with the user by someone else -->
+                    <section
+                        v-if="shown.shared"
+                        class="mt-6"
+                        data-details-shared-with-me
+                    >
+                        <h3 :class="sectionTitle">
+                            <Icon
+                                name="folder_shared"
+                                :size="20"
+                                class="text-primary"
+                            />
+                            {{ t('sharedWithMe.detailsTitle') }}
+                        </h3>
+                        <p
+                            class="rounded-2xl bg-surface-container px-4 py-3 type-body-medium text-on-surface"
+                        >
+                            {{
+                                t('sharedWithMe.ownedBy', {
+                                    name: shown.shared.owner_name,
+                                })
+                            }}
+                            ·
+                            {{
+                                t(
+                                    `sharedWithMe.permissions.${shown.shared.permission}`,
+                                )
+                            }}
+                        </p>
+                    </section>
+
+                    <!-- People of this server it is shared with -->
+                    <section
+                        v-if="!shown.shared"
+                        class="mt-6"
+                        data-details-people
+                    >
+                        <h3 :class="sectionTitle">
+                            <Icon
+                                name="group"
+                                :size="20"
+                                class="text-primary"
+                            />
+                            {{ t('details.people.title') }}
+                            <span
+                                v-if="shown.people?.length"
+                                class="rounded-full bg-secondary-container px-2 type-label-medium text-on-secondary-container"
+                            >
+                                {{ shown.people.length }}
+                            </span>
+                        </h3>
+                        <p
+                            v-if="!shown.people?.length"
+                            class="rounded-2xl bg-surface-container px-4 py-3 type-body-medium text-on-surface-variant"
+                        >
+                            {{ t('details.people.none') }}
+                        </p>
+                        <ul v-else :class="listBlock">
+                            <li
+                                v-for="person in shown.people"
+                                :key="person.id"
+                                class="flex items-center gap-3 px-4 py-2.5"
+                                :data-grant-id="person.id"
+                            >
+                                <span
+                                    class="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary-container type-label-large text-on-primary-container"
+                                    aria-hidden="true"
+                                    >{{
+                                        personInitial(
+                                            person.user.name,
+                                            person.user.email,
+                                        )
+                                    }}</span
+                                >
+                                <span class="min-w-0 flex-1">
+                                    <span
+                                        class="block truncate type-body-medium text-on-surface"
+                                        >{{ person.user.name }}</span
+                                    >
+                                    <span
+                                        class="block truncate type-body-small text-on-surface-variant"
+                                        >{{
+                                            t(
+                                                `sharing.people.permissions.${person.permission}`,
+                                            )
+                                        }}</span
+                                    >
+                                </span>
+                            </li>
+                        </ul>
+                        <Button
+                            v-if="canOpenDialogs && !shown.is_trashed"
+                            variant="outlined"
+                            size="sm"
+                            class="mt-2"
+                            data-action="details-people"
+                            @click="openPeople"
+                        >
+                            <Icon name="person_add" :size="18" />
+                            {{ t('details.people.manage') }}
+                        </Button>
+                    </section>
+
                     <!-- Public links -->
-                    <section class="mt-6" data-details-shares>
+                    <section
+                        v-if="!shown.shared"
+                        class="mt-6"
+                        data-details-shares
+                    >
                         <h3 :class="sectionTitle">
                             <Icon name="link" :size="20" class="text-primary" />
                             {{ t('details.shares.title') }}

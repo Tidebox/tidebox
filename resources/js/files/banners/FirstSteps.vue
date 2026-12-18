@@ -23,7 +23,8 @@ import { edit as security } from '@/routes/security';
  * "First steps" after the first-run wizard: upload files, pair the phone,
  * connect a computer, protect the sign-in. The server ticks what is done
  * (shared prop firstSteps, App\Services\FirstSteps) and stops sending it
- * once everything is done or the notice is closed.
+ * once everything is done or the notice is closed. Shown at the root of
+ * the user's own files only: never inside a folder, nor one someone shared.
  */
 type Steps = {
     files: boolean;
@@ -42,7 +43,7 @@ const closing = ref(false);
 const steps = computed<Steps | null>(() => {
     const value = page.props.firstSteps as Partial<Steps> | null | undefined;
 
-    if (!value || typeof value !== 'object') {
+    if (!value || typeof value !== 'object' || files.folder.value !== null) {
         return null;
     }
 

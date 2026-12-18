@@ -89,6 +89,12 @@ class File extends Model
         return $this->hasMany(Share::class);
     }
 
+    /** The accounts this item is shared with (people sharing). */
+    public function grants(): HasMany
+    {
+        return $this->hasMany(FileGrant::class);
+    }
+
     public function versions(): HasMany
     {
         return $this->hasMany(FileVersion::class)->orderByDesc('version');

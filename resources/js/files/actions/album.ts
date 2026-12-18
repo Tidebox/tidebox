@@ -1,4 +1,5 @@
 import type { FileActionDef } from '@/files/registry';
+import { isOwn } from '@/lib/files';
 import type { FileItem } from '@/lib/files';
 
 /**
@@ -27,7 +28,8 @@ const actions: FileActionDef[] = [
         group: 'organize',
         order: 60,
         placement: ['item', 'bulk', 'preview'],
-        visible: ({ items }) => items.some(canGoInAlbum),
+        // Albums hold the user's own photos only.
+        visible: ({ items }) => items.every(isOwn) && items.some(canGoInAlbum),
         run: ({ items, ui }) =>
             ui.open('add-to-album', {
                 ids: items.filter(canGoInAlbum).map((item) => item.id),

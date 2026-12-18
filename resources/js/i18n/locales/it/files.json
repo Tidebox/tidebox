@@ -101,5 +101,7 @@
             "inventory_2": "Archivio"
         },
         "automatic": "Colore e icona scelti in base al nome"
-    }
+    },
+    "sharedPeopleBadge": "Condiviso con persone",
+    "trashedToOwnerToast": "Spostato nel cestino del proprietario | {n} elementi spostati nel cestino del proprietario"
 }

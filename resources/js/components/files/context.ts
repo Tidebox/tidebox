@@ -29,6 +29,7 @@ import type {
 import { previewKind } from '@/lib/fileKinds';
 import {
     badgeOnTile,
+    canDo,
     fileTypeBadge,
     fileTypeBadgeClass,
     fileTypeTintClass,
@@ -82,6 +83,11 @@ export interface FileContext {
     view: ComputedRef<FileView>;
     /** True in the folder listing; starred and search are read-only. */
     isFilesView: ComputedRef<boolean>;
+    /**
+     * True when things can be added to the folder on screen: a folder
+     * listing of the user's own, or of a folder shared with "Can edit".
+     */
+    canWrite: ComputedRef<boolean>;
     folder: ComputedRef<FolderRef | null>;
     query: ComputedRef<string>;
     /** The listing in render order (selection ranges walk this order). */
@@ -164,6 +170,9 @@ export function createFileContext(options: FileContextOptions): FileContext {
     const view = computed(options.view);
     const isFilesView = computed(() => view.value === 'files');
     const folder = computed(options.folder);
+    const canWrite = computed(
+        () => isFilesView.value && canDo(folder.value ?? {}, 'edit'),
+    );
     const query = computed(options.query);
     const items = computed(options.items);
     const files = computed(() =>
@@ -425,6 +434,7 @@ export function createFileContext(options: FileContextOptions): FileContext {
     const context: FileContext = {
         view,
         isFilesView,
+        canWrite,
         folder,
         query,
         items,
@@ -512,15 +522,44 @@ export function useFileItem(source: () => FileItem) {
             : { ...badge, class: fileTypeBadgeClass(badge.family) };
     });
 
-    /** Muted "where is it" line, only for listings that span folders. */
+    /**
+     * Muted "where is it" line, only for listings that span folders. Items
+     * someone shared with the user say whose they are; their path starts
+     * at the folder that was shared.
+     */
     const location = computed<string | null>(() => {
-        const path = source().parent_path;
+        const item = source();
+        const path = item.parent_path;
 
-        if (files.isFilesView.value || path === undefined) {
+        if (files.isFilesView.value) {
+            return null;
+        }
+
+        if (item.can) {
+            const owner = t('sharedWithMe.ownedBy', {
+                name: item.owner_name ?? '',
+            });
+
+            return path ? `${path} · ${owner}` : owner;
+        }
+
+        if (path === undefined) {
             return null;
         }
 
         return path || t('files.myFiles');
+    });
+
+    /**
+     * Whether the location line leads somewhere: not for the topmost item
+     * of a share, whose folder belongs to someone else.
+     */
+    const locationLinked = computed(() => {
+        const item = source();
+
+        return (
+            !item.can || (files.view.value !== 'shared' && !!item.parent_path)
+        );
     });
 
     // Items are draggable and folders are drop targets once a feature
@@ -646,6 +685,8 @@ export function useFileItem(source: () => FileItem) {
                 files.cursorId.value === source().id,
         ),
         shared: computed(() => (source().shares_count ?? 0) > 0),
+        /** Own items shared with people of this server. */
+        sharedPeople: computed(() => (source().grants_count ?? 0) > 0),
         /** Thumbnail URL, null when there is none or it failed to load. */
         thumb: computed(() =>
             thumbFailed.value ? null : (source().thumb_url ?? null),
@@ -665,6 +706,7 @@ export function useFileItem(source: () => FileItem) {
         /** Video length as 1:05, '' when unknown. */
         duration: computed(() => formatDuration(source().duration)),
         location,
+        locationLinked,
         dragProps,
         pressProps,
         consumeLongPress,
@@ -673,6 +715,8 @@ export function useFileItem(source: () => FileItem) {
         },
         onRenameKeydown,
         openShare: () => files.ui.open('share', { fileId: source().id }),
+        openPeople: () =>
+            files.ui.open('share', { fileId: source().id, tab: 'people' }),
     };
 }
 

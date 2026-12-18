@@ -143,13 +143,19 @@ class LoginRequest extends Model
 
     /**
      * Requests an account may see without the secret: those bound to it
-     * and, in this single-owner installation, those bound to nobody yet.
+     * and, while the installation has exactly one account, those bound to
+     * nobody yet. With more accounts an unbound request could be anyone's:
+     * only its secret (QR code, /q/ link) reaches it.
      *
      * @param  Builder<self>  $query
      * @return Builder<self>
      */
     public function scopeVisibleTo(Builder $query, int $userId): Builder
     {
+        if (! self::unboundShared()) {
+            return $query->where('user_id', $userId);
+        }
+
         return $query->where(function (Builder $query) use ($userId): void {
             $query->whereNull('user_id')->orWhere('user_id', $userId);
         });
@@ -159,6 +165,29 @@ class LoginRequest extends Model
     public function isForAnotherAccount(int $userId): bool
     {
         return $this->user_id !== null && (int) $this->user_id !== $userId;
+    }
+
+    /**
+     * Whether an account may reach the request by id (pending list, approve
+     * or deny without the secret): the same rule as scopeVisibleTo().
+     */
+    public function isVisibleTo(int $userId): bool
+    {
+        if ($this->user_id === null) {
+            return self::unboundShared();
+        }
+
+        return (int) $this->user_id === $userId;
+    }
+
+    /**
+     * Whether requests bound to nobody are shown to every paired device:
+     * only while the installation has exactly one account (the old
+     * single-owner behaviour).
+     */
+    public static function unboundShared(): bool
+    {
+        return User::query()->count() === 1;
     }
 
     // ── Secrets ─────────────────────────────────────────────────────────────

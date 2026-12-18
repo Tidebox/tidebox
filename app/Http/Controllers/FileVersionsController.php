@@ -36,7 +36,9 @@ class FileVersionsController extends Controller
      */
     public function index(File $file): JsonResponse
     {
-        $this->authorize('view', $file);
+        // Earlier contents are for those who may change the file: the
+        // owner, or someone it is shared with "Can edit".
+        $this->authorize('update', $file);
         $this->ensureFile($file);
 
         return response()->json($this->payload($file));
@@ -45,7 +47,7 @@ class FileVersionsController extends Controller
     /** GET /files/{file}/versions/{version}/download */
     public function download(Request $request, File $file, FileVersion $version): Response
     {
-        $this->authorize('view', $file);
+        $this->authorize('update', $file);
         $this->ensureFile($file);
         $this->ensureVersionOf($file, $version);
 
@@ -109,7 +111,8 @@ class FileVersionsController extends Controller
     /** DELETE /files/{file}/versions/{version} */
     public function destroy(File $file, FileVersion $version): JsonResponse
     {
-        $this->authorize('update', $file);
+        // Deleting history is the owner's; restoring is editing.
+        $this->authorize('own', $file);
         $this->ensureFile($file);
         $this->ensureVersionOf($file, $version);
 
@@ -124,7 +127,7 @@ class FileVersionsController extends Controller
     /** DELETE /files/{file}/versions: the whole history, the current content stays. */
     public function destroyAll(File $file): JsonResponse
     {
-        $this->authorize('update', $file);
+        $this->authorize('own', $file);
         $this->ensureFile($file);
 
         $deleted = $file->deleteAllVersions();

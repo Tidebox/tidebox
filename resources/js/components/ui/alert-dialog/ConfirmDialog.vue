@@ -35,6 +35,8 @@ const props = withDefaults(
     cancelLabel?: string
     destructive?: boolean
     busy?: boolean
+    /** Keeps the confirm button disabled (e.g. until a typed check matches). */
+    confirmDisabled?: boolean
     /** Material Symbols name of a hero icon above a centred headline. */
     icon?: string
     /** Extra attributes for the confirm button (data-test, form, ...). */
@@ -110,7 +112,7 @@ function onEscape(event: KeyboardEvent) {
         </AlertDialogCancel>
         <Button
           :variant="destructive ? 'destructive' : 'default'"
-          :disabled="busy"
+          :disabled="busy || confirmDisabled"
           v-bind="confirmAttrs"
           @click="emit('confirm')"
         >

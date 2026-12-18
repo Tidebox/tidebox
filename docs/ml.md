@@ -208,8 +208,10 @@ These run in Tidebox itself, with ffmpeg, so they work without tidebox-ml.
 
 `php artisan tidebox:ml-scan [--task=clip] [--limit=N] [--seconds=N]`
 
-Analyses the photos still to do for the tasks the owner switched on and
-the service offers. A photo is analysed again when its content changes,
+Analyses the photos still to do for the tasks each account switched on
+and the service offers. Accounts take turns of up to 10 photos each
+(`--chunk`), so one large library does not hold back the others, and each
+run starts with the account after the one served last. A photo is analysed again when its content changes,
 after "Analyse again", or after a failure (three attempts at most). When
 the service stops answering, the command stops; after three failed calls
 in a row Tidebox rests for five minutes before trying again.

@@ -5,6 +5,7 @@ use App\Http\Middleware\EnforceClosedFeatures;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\NoIndex;
+use App\Http\Middleware\RefuseDisabledAccount;
 use App\Http\Middleware\RestrictShareHost;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
@@ -82,6 +83,8 @@ return Application::configure(basePath: dirname(__DIR__))
             append: [
                 HandleAppearance::class,
                 SetLocale::class,
+                // Signs out a browser whose account an admin disabled.
+                RefuseDisabledAccount::class,
                 HandleInertiaRequests::class,
                 AddLinkHeadersForPreloadedAssets::class,
                 EnforceClosedFeatures::class,

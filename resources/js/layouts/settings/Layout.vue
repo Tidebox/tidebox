@@ -5,6 +5,7 @@ import { useI18n } from 'vue-i18n';
 import { index as backups } from '@/actions/App/Http/Controllers/Settings/BackupsController';
 import { index as intelligence } from '@/actions/App/Http/Controllers/Settings/IntelligenceController';
 import { index as storage } from '@/actions/App/Http/Controllers/Settings/StorageController';
+import { index as users } from '@/actions/App/Http/Controllers/Settings/UsersController';
 import Icon from '@/components/Icon.vue';
 import {
     Dialog,
@@ -52,10 +53,13 @@ function close(open: boolean): void {
     });
 }
 
-/** Backups are the owner's (the first account's) business only. */
+/** Backups are the admins' business only: a dump holds every account. */
 const canManageBackups = computed(() => page.props.canManageBackups === true);
 
 const user = computed(() => page.props.auth?.user);
+
+/** Accounts, invites and roles: the admins' business only. */
+const canManageUsers = computed(() => user.value?.is_admin === true);
 const backupAlert = computed(
     () => page.props.backupAlert as 'failed' | 'stale' | null | undefined,
 );
@@ -116,6 +120,17 @@ const entries = computed<Entry[]>(() => [
             ? t('settings.nav.storageUsed', { used: storageUsed.value })
             : undefined,
     },
+    ...(canManageUsers.value
+        ? [
+              {
+                  key: 'users',
+                  title: t('users.nav'),
+                  icon: 'group',
+                  href: users(),
+                  summary: t('users.navHint'),
+              },
+          ]
+        : []),
     ...(canManageBackups.value
         ? [
               {

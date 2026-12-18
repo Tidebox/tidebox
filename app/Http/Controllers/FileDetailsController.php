@@ -5,8 +5,11 @@ namespace App\Http\Controllers;
 use App\Models\File;
 use App\Models\FileVersion;
 use App\Models\Share;
+use App\Models\User;
 use App\Services\FileTree;
 use App\Services\Ml\MlTexts;
+use App\Services\Sharing\FileAccess;
+use App\Services\Sharing\FileGrants;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -31,17 +34,33 @@ class FileDetailsController extends Controller
     public function __construct(private readonly FileTree $tree) {}
 
     /**
+     * Resolved per call: the service keeps what it read for one request,
+     * and a controller instance can outlive a request.
+     */
+    private function access(): FileAccess
+    {
+        return app(FileAccess::class);
+    }
+
+    /**
      * GET /files/{file}/details
      *
      * Fields of every item, then per type: versions, versions_count,
      * versions_size and versions_keep for a file (null for a folder);
      * folder_stats {files, folders, bytes} for a folder (null for a file),
      * counted over the live content at any depth.
+     *
+     * For an item another account shared with the user: the path starts
+     * at the topmost shared folder, there are no public links or people,
+     * and `shared` says whose it is and what the user may do.
      */
-    public function show(File $file, MlTexts $texts): JsonResponse
+    public function show(Request $request, File $file, MlTexts $texts, FileGrants $grants): JsonResponse
     {
         $this->authorize('view', $file);
 
+        /** @var User $user */
+        $user = $request->user();
+        $own = (int) $file->user_id === (int) $user->id;
         $isFolder = $file->isFolder();
 
         return response()->json([
@@ -60,18 +79,26 @@ class FileDetailsController extends Controller
             'modified_at' => ($file->modified_at ?? $file->created_at)?->toISOString(),
             'taken_at' => $file->taken_at?->toISOString(),
             'sha256' => $isFolder ? null : $file->sha256,
-            'is_starred' => (bool) $file->is_starred,
+            'is_starred' => $own && (bool) $file->is_starred,
             'color' => $file->type === 'folder' ? $file->getAttribute('color') : null,
             'icon' => $file->type === 'folder' ? $file->getAttribute('icon') : null,
             'is_trashed' => (bool) $file->is_trashed,
             'trashed_at' => $file->trashed_at?->toISOString(),
-            'path' => $this->path($file),
-            ...$this->shares($file),
-            ...($isFolder ? $this->noVersions() : $this->versions($file)),
+            'path' => $own ? $this->path($file) : $this->access()->pathFromRoot($user, $file),
+            ...($own ? $this->shares($file) : ['shares' => [], 'shares_count' => 0]),
+            // The people the owner shared the item with.
+            'people' => $own ? $grants->list($file) : [],
+            'shared' => $own ? null : [
+                'owner_name' => $this->access()->ownerName((int) $file->user_id),
+                'permission' => $this->access()->permission($user, $file),
+                'can' => $this->access()->capabilities($user, $file),
+            ],
+            // Earlier contents only for those who may restore them.
+            ...($isFolder || ! $user->can('update', $file) ? $this->noVersions() : $this->versions($file)),
             'folder_stats' => $isFolder ? $this->tree->subtreeStats($file) : null,
             // Text the ML service read in the picture (task "ocr"), null
             // when there is none or the owner switched the task off.
-            'picture_text' => $file->isImage() ? $texts->of($file) : null,
+            'picture_text' => $own && $file->isImage() ? $texts->of($file) : null,
         ]);
     }
 
@@ -98,19 +125,37 @@ class FileDetailsController extends Controller
             'ids.*' => ['required', 'string', 'uuid'],
         ]);
 
-        $userId = (int) $request->user()->id;
+        /** @var User $user */
+        $user = $request->user();
+        $userId = (int) $user->id;
         $ids = array_values(array_unique(array_map(
             static fn (string $id): string => strtolower($id),
             $data['ids'],
         )));
 
+        // The user's own items as before; items of folders shared with the
+        // user (a shared listing, search results) summed per owner once
+        // each was checked.
+        $own = File::query()->where('user_id', $userId)->whereIn('id', $ids)->pluck('id')
+            ->map(fn ($id) => strtolower((string) $id))->all();
+        $byOwner = [$userId => $own];
+        $foreign = array_values(array_diff($ids, $own));
+
+        if ($foreign !== []) {
+            foreach ($this->access()->visible($user, $foreign) as $file) {
+                $byOwner[(int) $file->user_id][] = strtolower((string) $file->id);
+            }
+        }
+
         $totals = ['count' => 0, 'files' => 0, 'folders' => 0, 'bytes' => 0];
 
-        foreach (array_chunk($ids, FileTree::CHUNK) as $chunk) {
-            $row = $this->sumChunk($userId, $chunk);
+        foreach ($byOwner as $ownerId => $ownerIds) {
+            foreach (array_chunk($ownerIds, FileTree::CHUNK) as $chunk) {
+                $row = $this->sumChunk($ownerId, $chunk);
 
-            foreach ($totals as $key => $value) {
-                $totals[$key] = $value + (int) ($row->{$key} ?? 0);
+                foreach ($totals as $key => $value) {
+                    $totals[$key] = $value + (int) ($row->{$key} ?? 0);
+                }
             }
         }
 

@@ -83,7 +83,10 @@ function startNewFile(kind: NewFileKind) {
 useEventListener(window, NEW_FILE_EVENT, (event: Event) => {
     const kind = (event as CustomEvent<NewFileKind>).detail;
 
-    if (NEW_FILES.some((entry) => entry.kind === kind)) {
+    if (
+        files.canWrite.value &&
+        NEW_FILES.some((entry) => entry.kind === kind)
+    ) {
         newFile.value = kind;
     }
 });
@@ -144,7 +147,8 @@ function onPickFolder(event: Event) {
 </script>
 
 <template>
-    <DropdownMenu>
+    <!-- Not in a folder someone shared with "Can view" only. -->
+    <DropdownMenu v-if="files.canWrite.value">
         <DropdownMenuTrigger as-child>
             <Button class="ps-4 lg:hidden" data-action="new">
                 <Icon name="add" :size="20" />

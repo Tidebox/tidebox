@@ -16,6 +16,7 @@ import { closeGuardKey } from '@/composables/useFileUi';
 import type { CloseGuard } from '@/composables/useFileUi';
 import { isEditableText, previewKind, TEXT_MAX } from '@/lib/fileKinds';
 import {
+    canDo,
     downloadUrl,
     fileExtension,
     fileIcon,
@@ -91,8 +92,15 @@ const extension = computed(() => {
 
 const page = usePage();
 
-const editable = computed(() =>
-    isEditableText(props.file.name, props.file.mime_type, props.file.size_raw),
+// A file someone shared "Can view" only opens read-only.
+const editable = computed(
+    () =>
+        canDo(props.file, 'edit') &&
+        isEditableText(
+            props.file.name,
+            props.file.mime_type,
+            props.file.size_raw,
+        ),
 );
 
 // Everything the owner can edit can also be opened: text loads up to the

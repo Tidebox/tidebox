@@ -3,6 +3,7 @@
 return [
 
     'quota_exceeded' => 'Storage quota exceeded. Free up space and try again.',
+    'allocation_full' => "Tidebox's space on this server is full. Free up space or ask an administrator, then try again.",
     'incomplete' => 'The upload is incomplete: :received of :expected bytes arrived. Nothing was saved.',
     'too_large' => 'The file is larger than the largest file this server accepts.',
     'disk_full' => 'The server does not have enough free disk space for this file.',
@@ -20,6 +21,7 @@ return [
     'upload_lost' => 'The bytes of this upload are gone. Start the upload again.',
     'not_found' => 'This upload does not exist or has expired.',
     'too_many_uploads' => 'Too many uploads are open at once (at most :max). Wait for some to finish and try again.',
+    'shared_reserve_full' => "The people this space was shared with have reserved too much of the owner's storage with uploads still open. Wait for some to finish and try again.",
     'daily_limit' => 'This upload link has received all it accepts in one day. Try again tomorrow.',
     'checksum_mismatch' => 'The received bytes do not have the announced SHA-256. The upload was discarded; start it again.',
     'precondition_failed' => 'The file was changed or removed on the server since you last saw it. Nothing was overwritten.',

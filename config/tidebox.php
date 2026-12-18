@@ -58,10 +58,14 @@ return [
     | Quota and free space
     |--------------------------------------------------------------------------
     |
-    | "storage_quota" is the maximum per user (0 disables the limit); the
-    | value chosen in Settings > Storage (server_settings) wins over it.
-    | Writes are refused when the blob filesystem would drop below
-    | "min_free_disk_bytes".
+    | "storage_quota" is the server allocation: the bytes Tidebox may use on
+    | the disk for every account together (0 disables the limit); the value
+    | an admin chooses in Settings > Storage (server_settings) wins over it.
+    | An account may also have a personal quota (users.storage_quota, set
+    | with tidebox:user --quota); a write is refused when it would exceed
+    | either (App\Support\QuotaGuard). With one account the allocation is
+    | that account's limit, as before. Writes are also refused when the
+    | blob filesystem would drop below "min_free_disk_bytes".
     |
     */
 
@@ -93,14 +97,15 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Single-user switches and HTTP hardening
+    | Account switches and HTTP hardening
     |--------------------------------------------------------------------------
     |
-    | Registration and password reset are closed by default: the instance has
-    | one owner. "trusted_hosts" holds anchored regular expressions built from
-    | the comma-separated host names in TIDEBOX_TRUSTED_HOSTS, ready to be
-    | handed to the TrustHosts middleware. "share_base_url" is the public
-    | origin used in share links when shares are published on another host.
+    | Registration and password reset by e-mail are closed by default: admins
+    | invite people and make reset links (docs/users.md). "trusted_hosts"
+    | holds anchored regular expressions built from the comma-separated host
+    | names in TIDEBOX_TRUSTED_HOSTS, ready to be handed to the TrustHosts
+    | middleware. "share_base_url" is the public origin used in share links
+    | when shares are published on another host.
     |
     */
 

@@ -41,6 +41,7 @@ who want to mount the server from the phone with a third-party app.
 | Everything marked **(appearance_sync)**: `GET` / `PUT /api/v1/appearance` | implemented when `features.appearance_sync` is true (`api_revision` 3) |
 | Everything marked **(people)**: faces grouped by person, names, merges, hidden people      | implemented when `features.people` is true (`api_revision` 3) |
 | Everything marked **(photo_cleanup)**: bursts and similar shots with the shot to keep       | implemented when `features.photo_cleanup` is true (`api_revision` 3) |
+| Everything marked **(people_sharing)**: items other accounts of the server shared with this one | implemented when `features.people_sharing` is true (`api_revision` 3) |
 
 The app checks `api_revision` (in `GET /api/v1/capabilities` and in
 `server` of `GET /api/v1/me`) and the `features` map before it uses a rev 2
@@ -156,6 +157,7 @@ Validation errors add the failing fields:
 | 401  | `unauthenticated`                                                            | No token, a malformed token, or an unknown token.                                                                                                                                             |
 | 401  | `device_revoked`                                                             | The device was removed (Settings or `DELETE devices/current`). Forget the token and the app password; offer to pair again. Kept for 30 days after removal, then it becomes `unauthenticated`. |
 | 404  | `not_found`                                                                  | No such endpoint.                                                                                                                                                                             |
+| 403  | `account_disabled`                                                           | An admin disabled the account (`features.account_disabled_error`). Temporary: keep the token and the app password, do not treat the device as removed and delete nothing; show the message and try again later. The same token works again when an admin enables the account. Every endpoint that takes the device token answers it. |
 | 403  | `login_request_other_account`                                                | The request (addressed by secret) was opened for another account's e-mail, or approved by another account. Nothing about it is shown; deny by secret still works.                             |
 | 404  | `login_request_not_found`                                                    | No such sign-in request (wrong secret or id, or deleted). By id, also a request of another account.                                                                                           |
 | 404  | `quick_login_disabled`                                                       | The server has quick sign-in turned off (`tidebox.quick_login`).                                                                                                                           |
@@ -180,8 +182,12 @@ that hold for every code:
 - Extra fields next to `code` and `message` are documented per code
   (`errors`, `offset`, `existing`, `conflicts`, `item`, ...).
 - An id that does not exist, belongs to another account, or has the wrong
-  kind (a file where a folder is needed) is `404 not_found`; the API never
-  answers 403 for somebody else's item.
+  kind (a file where a folder is needed) is `404 not_found`. The one
+  exception is **(people_sharing)**: an item another account shared with
+  this one is reachable, and an action the share does not allow answers
+  `403 permission_denied` (see [People sharing](#people-sharing-people_sharing)).
+  An item nobody shared with the account stays `404`, as if it did not
+  exist.
 - A method the path does not take is `405 method_not_allowed` (with an
   `Allow` header).
 
@@ -392,7 +398,9 @@ token; the answer is the same. Nothing in it is specific to an account.
         "picture_text": true,
         "people": true,
         "photo_cleanup": true,
+        "people_sharing": true,
         "quick_login": true,
+        "account_disabled_error": true,
         "webdav": true
     },
     "limits": {
@@ -463,9 +471,33 @@ token; the answer is the same. Nothing in it is specific to an account.
 - `photo_cleanup` true (rev 3): bursts and similar shots with the shot to
   keep, see [Photo cleanup](#photo-cleanup-photo_cleanup). Needs no ML
   service.
+- `people_sharing` true: the file API also reaches the files and folders
+  other accounts of the server shared with this one ("Shared with me" of
+  the web app), see [People sharing](#people-sharing-people_sharing):
+  `GET /api/v1/shared`, `owner`, `can` and `permission` on those items,
+  `403 permission_denied`, `shared=1` on search. A server without the flag
+  answers `404` for every such item, as before.
+- `account_disabled_error` true: a device token whose account an admin
+  disabled gets `403 account_disabled` instead of a `401`. It is
+  temporary: keep the token and the app password and delete nothing; the
+  same token works again when an admin enables the account. WebDAV still
+  answers `401` for an app password of a disabled account (Basic auth has
+  no error code), so the app should not forget an app password on a
+  WebDAV `401` alone while its token gets `account_disabled`.
 - `max_file_size` 0 and `storage_quota` 0 mean "no limit of that kind".
-  `storage_quota` is the configured per-account quota; the account's own
-  usage is in [`GET /api/v1/storage`](#get-apiv1storage-rev-2).
+  `storage_quota` is the account's **effective limit** in bytes: the
+  smaller of its personal quota (set by an admin, none by default) and
+  what the server allocation (the space given to Tidebox, shared by every
+  account) leaves it, that is its own usage plus the allocation nobody
+  uses yet. For a member this moves with the other accounts' usage: it is
+  what is still free in the shared allocation, not a fixed size. With one
+  account and no personal quota it is the allocation, as before. The
+  figure is given only when the request carries a valid device token;
+  without one (before pairing) `storage_quota` is `0`: the server tells a
+  stranger nothing about its space, and the app must read the limit again
+  with its token (or from
+  [`GET /api/v1/storage`](#get-apiv1storage-rev-2)) instead of taking `0`
+  as "no limit".
 - `time` lets the app notice a phone clock that is far off (camera backup
   compares modification times).
 
@@ -492,10 +524,18 @@ The account's usage, for the storage bar and before a large backup.
 ```
 
 - `used` counts files, trash and earlier versions (what the quota counts).
-  `quota` 0 means no quota; `available` is then `null`.
+  `quota` is the account's effective limit, the same figure as
+  `limits.storage_quota` of the capabilities with a token (the personal
+  quota or what the shared server allocation leaves the account,
+  whichever is smaller); 0 means no limit and `available` is then `null`.
+  `available` is `quota` minus `used`, never below 0: an upload larger
+  than that is refused with `quota_exceeded`.
 - `disk_free` is the free space of the volume that holds the files, or
   `null` when the server cannot tell; uploads are refused when it would
-  drop below `disk_reserve`.
+  drop below `disk_reserve`. Both are the server's figures and are given
+  to admins only: for a member (an account that is not an admin) both are
+  always `null`. Plan with `available`; a write the disk cannot take is
+  still refused with `disk_full`.
 - `files_without_checksum`: live files that have no `sha256` yet (written
   before checksums existed; the owner's `tidebox:checksum` run fills
   them in). The duplicate check of camera backup cannot see them.
@@ -674,8 +714,13 @@ does not pick up within 60 seconds after expiry becomes `expired`.
   approve it (by id other accounts get `404`, by secret `403
 login_request_other_account`). The browser is never told whether the
   address has an account. Without an e-mail (or with one that has no
-  account) the request is unbound and, Tidebox being a single-owner
-  server, every paired device sees it.
+  account) the request is unbound. While the server has exactly one
+  account, every paired device sees an unbound request in the pending
+  list and may approve or deny it by id. With more than one account an
+  unbound request could be anyone's: it is in nobody's pending list, by id
+  it does not exist (`404`), and only its secret reaches it (scanning the
+  QR code or opening the `/q/` link), which binds it to the account that
+  approves.
 - The match number is on both screens. The pending list never contains it,
   never contains the secret, and never contains the IP address, the
   operating system or the User-Agent: only the age of the request and an
@@ -689,8 +734,9 @@ login_request_other_account`). The browser is never told whether the
   `match_number` is optional; if sent, it is checked, and 3 wrong numbers
   deny the request.
 - Deny by id needs a device of the account the request is bound to (any
-  paired device while it is unbound). Deny by secret works for any paired
-  device: the secret proves the phone saw the browser.
+  paired device while it is unbound, on a one-account server only). Deny
+  by secret works for any paired device: the secret proves the phone saw
+  the browser.
 - Deny is always available; approve/deny are rate limited.
 - The approval screen warns to approve only a request the user started
   himself. **Risk**: approving a request somebody else started signs that
@@ -856,6 +902,14 @@ token; the phone app never calls them.
 
 ## Files (rev 2)
 
+Every file endpoint of the API works on the files of the signed-in
+account. **(people_sharing)** Items that other accounts of the server
+shared with it ("Shared with me") are reachable too, through
+`GET /api/v1/shared` and the per-item endpoints listed in
+[People sharing](#people-sharing-people_sharing); they are never in the
+changes feed. On a server without `features.people_sharing` they answer
+`404` like any unknown id.
+
 ### The file item
 
 Every endpoint that returns a file or folder uses this shape (`FileItem`):
@@ -916,6 +970,18 @@ Every endpoint that returns a file or folder uses this shape (`FileItem`):
   default; the lists may grow (`app/Support/FolderAppearance.php`).
   Changing either one is a user-visible change: it bumps `rev` and appears
   in the changes feed.
+- `owner`, `can`, `permission` **(people_sharing)**: only on an item of
+  another account shared with this one; the account's own items never
+  carry these keys. `owner` is `{id, name}` of the account the item
+  belongs to; `can` is `{edit, delete, rename, move, share}` (booleans:
+  what this account may do with it, see
+  [People sharing](#people-sharing-people_sharing)); `permission` is
+  `view` or `edit`, the effective permission. On such an item
+  `is_starred` is always `false` and `shares_count` always `0` (the
+  owner's star and public links are the owner's business), and on the
+  item that was shared itself (the root of the share) `parent_id` is
+  `null`: its parent is the owner's folder, which the account does not
+  reach.
 - Lists that mix folders (search, recent, starred, trash, lookup) add
   `"parent_path": "Documents / Invoices"` (names joined by `" / "`, `""`
   for the root). For the trash it is where a restore puts the item back.
@@ -1030,6 +1096,7 @@ The search of the web app, with the same parameters and rules:
 | `sort`      | `name` (default, folders first), `newest`, `oldest`, `largest`                                                                                        |
 | `limit`     | default 100, most 500                                                                                                                                 |
 | `cursor`    | from `next_cursor`                                                                                                                                    |
+| `shared`    | **(people_sharing)** `1`: with words in `q`, also items inside folders other accounts shared with this one, by name (see [People sharing](#people-sharing-people_sharing)) |
 
 Only live items (not in the trash). At least `q`, one filter or `sort`
 must be given, else `422 validation_failed`. Unlike the web page, an
@@ -1383,12 +1450,13 @@ The URL behaves like `GET .../content` (ranges included, also `HEAD`)
 without a token. Its host is the one the request to create it was sent
 to; the signature covers only the path and query, so the same link also
 works on the server's other host names.
-It stops working at `expires_at`, when the device is removed, and when the
-file is deleted; it is not tied to the content, so it serves the content
+It stops working at `expires_at`, when the device is removed, while the
+account is disabled or being deleted, and when the file is deleted; it is not tied to the content, so it serves the content
 current at the time of the request. Treat it as a secret: it is a
 download ticket for whoever has it. Errors: `not_found`,
-`validation_failed`. A signed URL that is expired, tampered with or whose
-device was removed answers `403 invalid_signature`.
+`validation_failed`. A signed URL that is expired, tampered with, whose
+device was removed or whose account is disabled answers
+`403 invalid_signature`.
 
 ### GET /api/v1/files/{id}/versions
 
@@ -2491,6 +2559,119 @@ curl -s -o tidebox.apk -H "Authorization: Bearer $TOKEN" -H 'Range: bytes=0-' \
   "$BASE/api/v1/app/android/releases/2/apk"
 ```
 
+## People sharing (people_sharing)
+
+An account can share a file or folder with other accounts of the same
+server from the web app ("Can view" or "Can edit"). The recipient finds it
+under "Shared with me". Everything inside a shared folder stays the
+owner's: new files and folders are the owner's and count against the
+owner's quota, deleted items go to the owner's trash. The rules are the
+web app's (`App\Services\Sharing\FileAccess`):
+
+| Permission | What the recipient may do                                                                                                                                                        |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `view`     | list, open, metadata, download (ranges too), thumbnails, previews, copy into their own files                                                                                    |
+| `edit`     | also upload, create folders, rename, move inside the shared tree, delete (into the owner's trash), versions (list, download, restore); never rename, move or delete the shared item itself |
+
+A folder and a folder inside it may both be shared with the same account:
+the higher permission wins below the inner one. Rename, move and delete
+need `edit` from a folder **above** the item, so the item that was shared
+(the root of the share) stays as the owner made it; `can.rename`,
+`can.delete` and `can.move` say so per item. `can.share` is always
+`false`: there is no resharing. Disabled owners share nothing, and an item
+under a folder in the owner's trash is not reachable.
+
+### GET /api/v1/shared
+
+The items shared with the account (the roots of the shares), newest share
+first, paginated like the folder listings (`limit` default 200, most
+1000; `cursor`). A page may hold fewer items than `limit` (an item that
+just became unreachable is left out); keep going while `next_cursor` is
+set.
+
+```json
+{
+    "items": [
+        {
+            "...": "FileItem",
+            "owner": { "id": 1, "name": "Anna" },
+            "can": { "edit": true, "rename": false, "delete": false, "move": false, "share": false },
+            "permission": "edit",
+            "shared_at": "2026-12-18T21:00:00+00:00"
+        }
+    ],
+    "next_cursor": null
+}
+```
+
+`shared_at` (ISO 8601) is when the item was shared with the account; it is
+sent only here. The list of the owner's own account is empty when nobody
+shared anything with it.
+
+### What reaches shared items
+
+| Endpoint                                                          | Shared item                                                                                                     |
+| ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `GET folders/{id}/children`                                       | `view`. Items carry `owner`, `can`, `permission`; `folder` too. `media` works as usual.                        |
+| `GET files/{id}`                                                  | `view`                                                                                                          |
+| `GET files/{id}/path`                                             | `view`; see below                                                                                               |
+| `GET/HEAD files/{id}/content`, `thumbnail`, `preview`             | `view` (ranges and validators as usual)                                                                         |
+| `PATCH files/{id}` `name`, `color`, `icon`                        | `edit` from a folder above (`can.rename`); `is_starred` is `403`                                                |
+| `POST folders`, `POST folders/ensure` with a shared `parent_id`   | `edit`; the folders are the owner's                                                                             |
+| `POST uploads/check`, `POST uploads` with a shared `parent_id`    | `edit`; the file is the owner's, see below                                                                      |
+| `POST files/move`                                                 | `edit` on `target_id` and from above each item; both inside the same owner's tree (else `422 source_invalid`) |
+| `POST files/copy`                                                 | the items with `view`, all of one owner; `target_id` the account's own folder (or root), or a shared one with `edit` |
+| `POST files/trash`                                                | `edit` from above each item (`can.delete`); into the owner's trash, no undo for the recipient                  |
+| `GET files/{id}/versions`, version content, version restore       | `edit`                                                                                                          |
+| `GET search?q=...&shared=1`                                       | by name only, see below                                                                                         |
+
+Owner-only, `403 permission_denied` for a shared item: `PATCH files/{id}`
+with `is_starred`, `POST files/{id}/links` (signed links), public links
+(`GET files/{id}/shares`, `POST shares`), `GET files/{id}/text`,
+`GET photos?folder_id=`. Never about shared items at all (they list only
+the account's own): `GET recent`, `GET starred`, the trash endpoints
+(`trash/restore` and `trash/delete` cannot reach the owner's trash),
+`POST files/lookup`, `GET changes`, photos, places, map, albums, people,
+photo cleanup, the account's storage figures. Managing who an item is
+shared with happens in the web app only.
+
+**Errors.** An item the account does not reach at all is `404 not_found`
+(the id says nothing). An item it reaches but may not do this with is
+`403 permission_denied` (the share is view-only, the item is the root of
+the share, or the action is the owner's alone). A share can change at any
+moment: on `403` or `404` for an item that was listed, show a short
+message and reload the listing.
+
+**Path.** `GET files/{id}/path` of a shared item starts at the topmost
+folder shared with the account (nothing of the owner's tree above it) and
+has no root entry; the answer adds `"shared": true`. Show "Shared with me"
+in front of it. For the shared item itself the path is just the item.
+
+**Uploads.** `POST uploads` with a `parent_id` shared for editing opens a
+session that belongs to the owner (their quota, their files) and
+remembers who uploaded; only that account can continue, check or cancel
+it (`PATCH`, `HEAD`, `GET`, `finalize`, `DELETE` work as usual). The web
+app's limits for such uploads apply: the people an owner shared with may
+reserve at most half of the owner's remaining room together
+(`413 shared_reserve_full`), their open sessions have their own cap, a
+client thumbnail is never used, and when the share is removed or narrowed
+to `view` the open sessions are cancelled (`409 parent_missing` on the
+next call). Camera backup must never target a shared folder.
+
+**Search.** `GET search` with words in `q` and `shared=1` also finds
+items inside the folders shared with the account, by name only (never by
+the text read in the owner's pictures). Those items carry `owner`, `can`,
+`permission`, and their `parent_path` starts at the topmost shared folder
+(`""` for the shared item itself). Without `shared=1`, with `starred`, or
+without words, nothing changes. A page may be shorter than `limit`.
+
+**Offline and sync.** Shared items are not in the changes feed (it stays
+the account's own files): list them live with `GET shared` and the folder
+endpoints. Do not pin them for offline use through the feed.
+
+**WebDAV** stays the account's own files only: shared items are not
+visible there.
+
 ## Error codes of the file API (rev 2)
 
 | HTTP | code                                        | Where                       | Meaning / extra fields                                                                                  |
@@ -2498,6 +2679,7 @@ curl -s -o tidebox.apk -H "Authorization: Bearer $TOKEN" -H 'Range: bytes=0-' \
 | 400  | `invalid_cursor`                            | lists, changes              | Malformed cursor, or used with other parameters. Start without a cursor.                                |
 | 400  | `offset_required`                           | upload chunk                | `Upload-Offset` missing or not a number. `offset`.                                                      |
 | 403  | `invalid_signature`                         | signed links                | Expired, tampered with, or the device was removed.                                                      |
+| 403  | `permission_denied`                         | items shared with the account (people_sharing) | Reachable, but the share does not allow this (view only, the root of the share, owner-only action). Reload the listing. |
 | 404  | `not_found`                                 | everywhere                  | No such item, version, upload, link, album, endpoint; or another account's.                             |
 | 405  | `method_not_allowed`                        | everywhere                  | `Allow` header lists the methods.                                                                       |
 | 409  | `trashed`                                   | folders, files, versions    | The item (or the folder) is in the trash. Restore it first.                                             |
@@ -2513,11 +2695,12 @@ curl -s -o tidebox.apk -H "Authorization: Bearer $TOKEN" -H 'Range: bytes=0-' \
 | 410  | `upload_lost`                               | uploads                     | The received bytes are gone; start a new upload.                                                        |
 | 412  | `precondition_failed`                       | rename, move, trash, upload | `If-Match` / `expected_revs` / `replace_if_etag` did not match. `item`, `items` or `existing`.          |
 | 413  | `too_large`                                 | uploads                     | Larger than the largest file the server accepts. `max`.                                                 |
+| 413  | `shared_reserve_full`                       | uploads into a shared folder | The uploads of the people the owner shared with already reserve half of the owner's free room. Retry later. |
 | 413  | `chunk_too_large` / `length_required`       | upload chunk                | `max_chunk`.                                                                                            |
 | 415  | `unsupported_media_type`                    | upload chunk                | Chunks are `application/octet-stream`.                                                                  |
 | 422  | `validation_failed`                         | everywhere                  | `errors`: field => messages.                                                                            |
 | 422  | `invalid_name` / `invalid_path`             | names, uploads              | `reason`: `empty`, `encoding`, `reserved`, `separator`, `control`, `too_long`, `too_deep`; `path`.      |
-| 422  | `parent_invalid`                            | folders, move, uploads      | The destination is not a live folder of the account.                                                    |
+| 422  | `parent_invalid`                            | folders, move, uploads      | The destination is not a live folder of the account (or one shared with it for editing).                |
 | 422  | `source_invalid`                            | move, copy                  | An item to move or copy is gone, foreign or in the trash.                                               |
 | 422  | `cycle`                                     | move, copy                  | A folder into itself or one of its subfolders.                                                          |
 | 422  | `quota_exceeded`                            | uploads, copy               | The account's storage quota would be exceeded. Free space (empty the trash, delete versions) and retry. |
@@ -2547,7 +2730,9 @@ account password, two-factor codes and passkeys are never used. Use HTTPS:
 Android and Windows refuse Basic authentication over plain HTTP.
 
 The app does not need WebDAV for anything; it is offered for users who
-want to mount the server with a file manager on the phone.
+want to mount the server with a file manager on the phone. WebDAV shows
+the account's own files only: items other accounts shared with it
+(people sharing) are not there.
 
 ## Uploads before rev 2
 
@@ -2583,6 +2768,7 @@ sessions belong to the account, not the device, and expire on their own.
 | POST           | `/api/v1/login-requests/{secret or id}/approve` | 1   | token  |
 | POST           | `/api/v1/login-requests/{secret or id}/deny`    | 1   | token  |
 | GET            | `/api/v1/folders/{id or root}/children`         | 2   | token  |
+| GET            | `/api/v1/shared` (people_sharing)               | 3   | token  |
 | POST           | `/api/v1/folders`                               | 2   | token  |
 | POST           | `/api/v1/folders/ensure`                        | 2   | token  |
 | GET / PATCH    | `/api/v1/files/{id}`                            | 2   | token  |

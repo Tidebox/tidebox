@@ -9,6 +9,12 @@ const files = useFileContext();
 
 const content = computed(() => {
     switch (files.view.value) {
+        case 'shared':
+            return {
+                icon: 'folder_shared',
+                title: t('sharedWithMe.emptyTitle'),
+                hint: t('sharedWithMe.emptyHint'),
+            };
         case 'starred':
             return {
                 icon: 'star',
@@ -31,6 +37,14 @@ const content = computed(() => {
                 hint: t('files.noResultsHint'),
             };
         default:
+            if (!files.canWrite.value) {
+                return {
+                    icon: 'folder_open',
+                    title: t('files.emptyTitle'),
+                    hint: t('sharedWithMe.emptyFolderHint'),
+                };
+            }
+
             return {
                 icon: 'cloud_upload',
                 title: t('files.emptyTitle'),
@@ -68,7 +82,7 @@ function onPick(event: Event) {
             {{ content.hint }}
         </p>
         <label
-            v-if="files.isFilesView.value"
+            v-if="files.canWrite.value"
             class="cursor-pointer rounded-full bg-primary px-6 py-2 text-[14px] font-medium text-on-primary transition-colors focus-within:ring-2 focus-within:ring-primary/40 hover:bg-primary-hover"
         >
             {{ t('files.selectFiles') }}

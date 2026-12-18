@@ -11,7 +11,9 @@ use Illuminate\Support\Carbon;
  * One resumable upload: where the file goes, how many bytes the server has
  * and, once complete, which file it became. A session with a share_id was
  * opened by a visitor of an upload-only link (user_id is then the owner of
- * the shared folder, guest_key the visitor's). Driven by
+ * the shared folder, guest_key the visitor's). uploaded_by is set when
+ * another account uploads into a folder shared with it for editing
+ * (user_id is then the folder's owner). Driven by
  * App\Services\UploadSessionService. device_id / client_key / client_label
  * say which client is uploading (App\Services\UploadSource), for the live
  * activity of the web app.
@@ -38,6 +40,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $client_key
  * @property string|null $client_label
  * @property string|null $error
+ * @property int|null $uploaded_by
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
@@ -69,12 +72,14 @@ class UploadSession extends Model
         'client_key',
         'client_label',
         'error',
+        'uploaded_by',
     ];
 
     protected $hidden = ['hash_state', 'guest_key'];
 
     protected $casts = [
         'user_id' => 'integer',
+        'uploaded_by' => 'integer',
         'size' => 'integer',
         'received' => 'integer',
         'client_modified_at' => 'datetime',

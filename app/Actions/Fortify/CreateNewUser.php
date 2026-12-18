@@ -25,6 +25,8 @@ class CreateNewUser implements CreatesNewUsers
         // registration is off.
         abort_unless(EnforceClosedFeatures::registrationOpen(), 404);
 
+        $input['email'] = self::normalEmail($input['email'] ?? null);
+
         Validator::make($input, [
             ...$this->profileRules(),
             'password' => $this->passwordRules(),

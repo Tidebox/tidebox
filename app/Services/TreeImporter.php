@@ -13,6 +13,7 @@ use App\Exceptions\Files\StorageWriteFailed;
 use App\Exceptions\Files\StoreUnavailable;
 use App\Models\File;
 use App\Support\FileName;
+use App\Support\QuotaGuard;
 use App\Support\StoredBlob;
 use App\Support\StoreMutationLock;
 use App\Support\UniqueName;
@@ -766,22 +767,26 @@ class TreeImporter
             DB::transaction(function () use ($batch, &$results): void {
                 $results = [];
 
-                foreach ($batch as $index => $entry) {
-                    // Every statement of store() that can fail runs in its
-                    // own savepoint, so a refused file does not abort the
-                    // batch; anything else does, and rolls all of it back.
-                    try {
-                        $results[$index] = $this->writer->store(
-                            $this->options->userId,
-                            $entry['parent'],
-                            $entry['name'],
-                            $entry['blob'],
-                            $this->writeOptions($entry['st']),
-                        );
-                    } catch (QuotaExceeded|InvalidFileName|InvalidParent|NameConflict $e) {
-                        $results[$index] = $e;
+                // One quota run for the batch: the locks are taken and the
+                // usage is counted once, each stored file adds its delta.
+                QuotaGuard::run($this->options->userId, function () use ($batch, &$results): void {
+                    foreach ($batch as $index => $entry) {
+                        // Every statement of store() that can fail runs in its
+                        // own savepoint, so a refused file does not abort the
+                        // batch; anything else does, and rolls all of it back.
+                        try {
+                            $results[$index] = $this->writer->store(
+                                $this->options->userId,
+                                $entry['parent'],
+                                $entry['name'],
+                                $entry['blob'],
+                                $this->writeOptions($entry['st']),
+                            );
+                        } catch (QuotaExceeded|InvalidFileName|InvalidParent|NameConflict $e) {
+                            $results[$index] = $e;
+                        }
                     }
-                }
+                });
             });
         } catch (Throwable $e) {
             // Nothing was committed: the sources stay, the new blob names go.

@@ -22,6 +22,8 @@ export interface FolderTreeContext {
     isDisabled: (node: TreeNode) => boolean;
     /** Where the items are now. */
     isMarked: (node: TreeNode) => boolean;
+    /** The top of the tree ("My Files" or a shared folder). */
+    isRoot: (node: TreeNode) => boolean;
     /** Label next to a disabled folder ("being moved", "being copied"). */
     disabledLabel: () => string;
     select: (node: TreeNode) => void;

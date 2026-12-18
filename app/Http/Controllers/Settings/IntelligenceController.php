@@ -9,6 +9,7 @@ use App\Services\Ml\MlTasks;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -31,13 +32,17 @@ class IntelligenceController extends Controller
         $allowed = MlTasks::allowed();
         $counts = $analyzer->counts($userId);
         $settings = $analyzer->settings($userId);
+        // Where the service runs and how the server is laid out: admins
+        // only. Members keep their own switches, pause and progress.
+        $admin = Gate::allows('admin');
 
         return Inertia::render('settings/Intelligence', [
             'service' => [
                 'state' => $status['state'],
                 'version' => $status['info']['version'] ?? null,
-                'host' => parse_url((string) config('tidebox.ml.url'), PHP_URL_HOST) ?: null,
+                'host' => $admin ? (parse_url((string) config('tidebox.ml.url'), PHP_URL_HOST) ?: null) : null,
             ],
+            'admin' => $admin,
             'paused' => (bool) $settings->paused,
             'photos' => (clone $analyzer->photos($userId))->count(),
             'tasks' => array_map(fn (string $task): array => [
@@ -54,8 +59,8 @@ class IntelligenceController extends Controller
             'history' => $analyzer->history($userId),
             // The setup commands, written for this server: real paths and
             // the login shell of the user Tidebox runs as; in the Docker
-            // image, the install helper (./tidebox ml on) instead.
-            'setup' => $client->configured() ? null : [
+            // image, the install helper (./tidebox ml on) instead. Admins only.
+            'setup' => $client->configured() || ! $admin ? null : [
                 'docker' => (bool) config('tidebox.ml.docker'),
                 'ml_path' => base_path('ml'),
                 'env_path' => base_path('.env'),

@@ -225,3 +225,25 @@ export function requestErrorKey(error: unknown): string {
 
     return 'sharing.errors.generic';
 }
+
+/** An account of this server an item is shared with (a FileGrant). */
+export interface PersonGrant {
+    id: string;
+    permission: 'view' | 'edit';
+    created_at: string | null;
+    user: { id: number; name: string; email: string; active: boolean };
+}
+
+/** An account the owner can share with (GET /sharing/people). */
+export interface PersonCandidate {
+    id: number;
+    name: string;
+    email: string;
+}
+
+/** First letter of a name for the round avatar, '?' when empty. */
+export function personInitial(name: string, email = ''): string {
+    const source = (name || email).trim();
+
+    return source ? source.charAt(0).toLocaleUpperCase() : '?';
+}

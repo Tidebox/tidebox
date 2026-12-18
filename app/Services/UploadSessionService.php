@@ -16,6 +16,7 @@ use App\Models\File;
 use App\Models\Share;
 use App\Models\UploadSession;
 use App\Models\User;
+use App\Services\Sharing\FileAccess;
 use App\Support\FileName;
 use App\Support\QuotaGuard;
 use App\Support\StoredBlob;
@@ -55,6 +56,13 @@ use Throwable;
  * belong to the folder's owner but carry the link and the visitor, are
  * never found by the owner's endpoints or by another visitor, always keep
  * both files on a name clash and never bring a thumbnail.
+ *
+ * An account uploading into a folder another account shared with it for
+ * editing (web app and mobile API) passes itself as $actor to start(): the session
+ * belongs to the folder's owner (blob path, quota, pending bytes) and
+ * records the uploader in uploaded_by. Only the uploader finds it
+ * (find() with $shared), it has its own limit of open sessions, and the
+ * uploader's access is checked again when the file is attached.
  */
 class UploadSessionService
 {
@@ -108,16 +116,21 @@ class UploadSessionService
 
     /**
      * A session of that user (one of their own uploads: the sessions
-     * visitors opened through their upload links are not theirs to drive).
+     * visitors opened through their upload links are not theirs to drive,
+     * nor are those another account opened in a folder shared with it).
+     * With $shared (the web app, the mobile API) also the user's uploads into folders of
+     * other accounts shared with them.
      *
      * @throws UploadRejected 404 when there is none with that id
      */
-    public function find(User $user, string $id): UploadSession
+    public function find(User $user, string $id, bool $shared = false): UploadSession
     {
         $session = UploadSession::query()
             ->whereKey(strtolower($id))
-            ->where('user_id', $user->getKey())
             ->whereNull('share_id')
+            ->where(fn (Builder $mine) => $mine
+                ->where(fn (Builder $own) => $own->where('user_id', $user->getKey())->whereNull('uploaded_by'))
+                ->when($shared, fn (Builder $query) => $query->orWhere('uploaded_by', $user->getKey())))
             ->first();
 
         return $session ?? throw new UploadRejected(404, 'not_found');
@@ -281,12 +294,16 @@ class UploadSessionService
      * @throws QuotaExceeded
      * @throws StoreUnavailable
      */
-    public function start(User $user, array $input, ?UploadedFile $thumb = null, ?PublicUploadScope $scope = null, ?UploadSource $source = null): UploadSession|WriteResult
+    public function start(User $user, array $input, ?UploadedFile $thumb = null, ?PublicUploadScope $scope = null, ?UploadSource $source = null, ?User $actor = null): UploadSession|WriteResult
     {
         // Visitors of a link are known by the link; the rest by their client.
         $source = $scope !== null ? new UploadSource : ($source ?? new UploadSource);
 
         $userId = (int) $user->getKey();
+        // Another account uploading into a folder of $user shared with it.
+        $actorId = $scope === null && $actor !== null && (int) $actor->getKey() !== $userId
+            ? (int) $actor->getKey()
+            : null;
         $name = FileName::clean((string) $input['name']);
         $size = (int) $input['size'];
         $policy = $input['on_conflict'] ?? null;
@@ -302,6 +319,12 @@ class UploadSessionService
             $policy = WriteOptions::KEEP_BOTH;
             $thumb = null;
             $expectedSha = null;
+        }
+
+        // A picture made by someone else's browser never becomes the
+        // owner's thumbnail: the server makes one from the bytes.
+        if ($actorId !== null) {
+            $thumb = null;
         }
 
         // The precondition only means something when a file is replaced.
@@ -341,7 +364,7 @@ class UploadSessionService
         if ($where['state'] === 'exists') {
             $parentId = $where['id'];
 
-            if ($resumable = $this->resumable($userId, $parentId, $name, $size, $modifiedAt, $scope, $expectedSha)) {
+            if ($resumable = $this->resumable($userId, $parentId, $name, $size, $modifiedAt, $scope, $expectedSha, $actorId)) {
                 $this->assertReplaceable($userId, $parentId, $name, $replaceEtag);
 
                 return $this->resume($resumable, $policy, $thumb, $replaceEtag, $source);
@@ -376,12 +399,17 @@ class UploadSessionService
 
         // Early and cheap (cached usage); the binding check is made again
         // under the quota lock when the session row is written.
-        $this->writer->assertQuota($userId, $delta + ($size > 0 ? $this->pendingBytes($userId, $scope) : 0));
+        $this->writer->assertQuota(
+            $userId,
+            $delta,
+            $size > 0 ? $this->pendingBytes($userId, $scope) : 0,
+            $size > 0 ? $this->pendingBytes($userId, $scope, allAccounts: true) : 0,
+        );
         $this->blobs->assertAvailable();
         $this->assertFreeSpace($userId, $size);
 
         if ($size > 0) {
-            $this->makeRoomForSession($userId, $scope);
+            $this->makeRoomForSession($userId, $scope, $actorId);
         }
 
         // Only now, when the upload will really be accepted, are missing
@@ -394,19 +422,29 @@ class UploadSessionService
 
         try {
             if ($size === 0) {
-                return $this->startEmpty($userId, $parentId, $name, $modifiedAt, $policy, $thumbPath, $scope, $source);
+                return $this->startEmpty($userId, $parentId, $name, $modifiedAt, $policy, $thumbPath, $scope, $source, $actorId);
             }
 
-            return QuotaGuard::run($userId, function () use ($userId, $parentId, $name, $clientMime, $size, $modifiedAt, $policy, $thumbPath, $delta, $scope, $expectedSha, $replaceEtag, $source): UploadSession {
-                $this->assertSessionRoom($userId, $scope);
+            return QuotaGuard::run($userId, function () use ($userId, $parentId, $name, $clientMime, $size, $modifiedAt, $policy, $thumbPath, $delta, $scope, $expectedSha, $replaceEtag, $source, $actorId): UploadSession {
+                $this->assertSessionRoom($userId, $scope, $actorId);
 
                 if ($scope !== null) {
                     $this->assertLinkDailyRoom($scope, $size);
                 }
 
+                if ($actorId !== null) {
+                    $this->assertRecipientReserve($userId, $size);
+                }
+
                 // The bytes the user's other uploads announced are not in
-                // any file yet, but they will be: they count already.
-                QuotaGuard::assert($userId, $delta + $this->pendingBytes($userId, $scope));
+                // any file yet, but they will be: they count already. The
+                // shared allocation counts those of every account.
+                QuotaGuard::assert(
+                    $userId,
+                    $delta,
+                    $this->pendingBytes($userId, $scope),
+                    $this->pendingBytes($userId, $scope, allAccounts: true),
+                );
 
                 return UploadSession::create([
                     'user_id' => $userId,
@@ -422,6 +460,7 @@ class UploadSessionService
                     'guest_key' => $scope?->guestKey,
                     'expected_sha256' => $expectedSha,
                     'replace_etag' => $replaceEtag,
+                    'uploaded_by' => $actorId,
                     ...$source->columns(),
                 ]);
             });
@@ -448,6 +487,8 @@ class UploadSessionService
         if ($session->isComplete()) {
             return $session;
         }
+
+        $this->assertUploaderStillMayWrite($session);
 
         if ($session->blob_path !== null) {
             // Every byte is in and a finalize was interrupted: finish it.
@@ -537,6 +578,8 @@ class UploadSessionService
         if ($session->isComplete()) {
             return $session;
         }
+
+        $this->assertUploaderStillMayWrite($session);
 
         if ($session->blob_path !== null) {
             return $this->finishStored($session);
@@ -752,7 +795,7 @@ class UploadSessionService
      * An empty file needs no session traffic: it is stored right away and
      * a completed session is recorded, so a retried init finds it.
      */
-    private function startEmpty(int $userId, ?string $parentId, string $name, ?CarbonImmutable $modifiedAt, ?string $policy, ?string $thumbPath, ?PublicUploadScope $scope = null, ?UploadSource $source = null): UploadSession
+    private function startEmpty(int $userId, ?string $parentId, string $name, ?CarbonImmutable $modifiedAt, ?string $policy, ?string $thumbPath, ?PublicUploadScope $scope = null, ?UploadSource $source = null, ?int $actorId = null): UploadSession
     {
         $stream = fopen('php://memory', 'r+b');
 
@@ -771,7 +814,7 @@ class UploadSessionService
             fclose($stream);
         }
 
-        return DB::transaction(function () use ($userId, $parentId, $name, $modifiedAt, $policy, $result, $scope, $source): UploadSession {
+        return DB::transaction(function () use ($userId, $parentId, $name, $modifiedAt, $policy, $result, $scope, $source, $actorId): UploadSession {
             $session = UploadSession::create([
                 'user_id' => $userId,
                 'parent_id' => $parentId,
@@ -787,6 +830,7 @@ class UploadSessionService
                 'completed_at' => now(),
                 'share_id' => $scope?->share->getKey(),
                 'guest_key' => $scope?->guestKey,
+                'uploaded_by' => $actorId,
                 ...($source ?? new UploadSource)->columns(),
             ]);
 
@@ -839,7 +883,7 @@ class UploadSessionService
             $changes['replace_etag'] = $replaceEtag;
         }
 
-        if ($thumb !== null && $session->thumb_path === null) {
+        if ($thumb !== null && $session->thumb_path === null && $session->uploaded_by === null) {
             $changes['thumb_path'] = $this->storeThumb((int) $session->user_id, $thumb);
         }
 
@@ -856,10 +900,11 @@ class UploadSessionService
 
     /**
      * The incomplete, unexpired session of exactly this file, if any: one
-     * of the owner's own uploads, or one the same visitor opened through
-     * the same link, never the other kind.
+     * of the owner's own uploads, one the same account opened in the
+     * owner's shared folder, or one the same visitor opened through the
+     * same link, never another kind.
      */
-    private function resumable(int $userId, ?string $parentId, string $name, int $size, ?CarbonImmutable $modifiedAt, ?PublicUploadScope $scope = null, ?string $expectedSha = null): ?UploadSession
+    private function resumable(int $userId, ?string $parentId, string $name, int $size, ?CarbonImmutable $modifiedAt, ?PublicUploadScope $scope = null, ?string $expectedSha = null, ?int $actorId = null): ?UploadSession
     {
         $ttl = max(1, (int) config('tidebox.upload_session_ttl_hours'));
 
@@ -867,7 +912,9 @@ class UploadSessionService
             ->where('user_id', $userId)
             ->when(
                 $scope === null,
-                fn ($query) => $query->whereNull('share_id'),
+                fn ($query) => $query->whereNull('share_id')->where(fn ($by) => $actorId === null
+                    ? $by->whereNull('uploaded_by')
+                    : $by->where('uploaded_by', $actorId)),
                 fn ($query) => $query->where('share_id', $scope?->share->getKey())->where('guest_key', $scope?->guestKey),
             )
             ->where('name', $name)
@@ -1136,6 +1183,16 @@ class UploadSessionService
             }
 
             $userId = (int) $session->user_id;
+
+            // An upload into a folder shared with the uploader: the share
+            // may have been removed or turned to "view" meanwhile.
+            // Released, not just marked: the bytes and the reservation on
+            // the owner's quota go with the session.
+            if ($session->uploaded_by !== null && ! $this->uploaderMayWrite($session)) {
+                $this->abandon($session, 'parent_missing');
+
+                throw new UploadRejected(409, 'parent_missing');
+            }
 
             // An earlier attempt attached the bytes and died before it
             // could mark the session: never make a second file of them.
@@ -1504,25 +1561,41 @@ class UploadSessionService
      * owner (the binding quota check when a file is stored still counts
      * everything). A visitor's upload counts every open session, the
      * owner's included.
+     *
+     * With $allAccounts the same sessions of every account are summed:
+     * what is promised out of the server allocation they share. With one
+     * account it is the same figure.
      */
-    private function pendingBytes(int $userId, ?PublicUploadScope $scope = null): int
+    private function pendingBytes(int $userId, ?PublicUploadScope $scope = null, bool $allAccounts = false): int
     {
-        return (int) $this->openSessions($userId)
+        return (int) $this->openSessions($allAccounts ? null : $userId)
             ->when($scope === null, fn ($query) => $query->whereNull('share_id'))
             ->sum('size');
     }
 
     /**
      * The limits on open sessions that apply to a new one: the owner's own
-     * uploads have theirs; a visitor has one of their own and shares one
-     * with every other visitor of the link. Each entry makes a fresh query.
+     * uploads have theirs; an account uploading into folders shared with
+     * it has one of its own (across every owner), and all the accounts
+     * uploading into one owner's shared folders share a second one on that
+     * owner. That second one is apart from the owner's own, so people the
+     * owner shared with can never keep the owner from uploading. A visitor
+     * has one of their own and shares one with every other visitor of the
+     * link. Each entry makes a fresh query.
      *
      * @return list<array{0: Closure(): Builder<UploadSession>, 1: int}>
      */
-    private function sessionLimits(int $userId, ?PublicUploadScope $scope): array
+    private function sessionLimits(int $userId, ?PublicUploadScope $scope, ?int $actorId = null): array
     {
+        if ($scope === null && $actorId !== null) {
+            return [
+                [fn (): Builder => $this->openSessions(null)->whereNull('share_id')->where('uploaded_by', $actorId), self::MAX_OPEN_SESSIONS],
+                [fn (): Builder => $this->openSessions($userId)->whereNull('share_id')->whereNotNull('uploaded_by'), self::MAX_OPEN_SESSIONS],
+            ];
+        }
+
         if ($scope === null) {
-            return [[fn (): Builder => $this->openSessions($userId)->whereNull('share_id'), self::MAX_OPEN_SESSIONS]];
+            return [[fn (): Builder => $this->openSessions($userId)->whereNull('share_id')->whereNull('uploaded_by'), self::MAX_OPEN_SESSIONS]];
         }
 
         $shareId = $scope->share->getKey();
@@ -1534,16 +1607,17 @@ class UploadSessionService
     }
 
     /**
-     * The user's incomplete sessions that have not expired.
+     * The user's incomplete sessions that have not expired (null: those of
+     * every account).
      *
      * @return Builder<UploadSession>
      */
-    private function openSessions(int $userId): Builder
+    private function openSessions(?int $userId): Builder
     {
         $ttl = max(1, (int) config('tidebox.upload_session_ttl_hours'));
 
         return UploadSession::query()
-            ->where('user_id', $userId)
+            ->when($userId !== null, fn (Builder $query) => $query->where('user_id', $userId))
             ->whereNull('completed_at')
             ->where('updated_at', '>', now()->subHours($ttl));
     }
@@ -1554,9 +1628,9 @@ class UploadSessionService
      * tab, a lost connection) and are cleared, oldest first, until there
      * is room. A session another request is working on is left alone.
      */
-    private function makeRoomForSession(int $userId, ?PublicUploadScope $scope = null): void
+    private function makeRoomForSession(int $userId, ?PublicUploadScope $scope = null, ?int $actorId = null): void
     {
-        foreach ($this->sessionLimits($userId, $scope) as [$query, $max]) {
+        foreach ($this->sessionLimits($userId, $scope, $actorId) as [$query, $max]) {
             $open = $query()->count();
 
             if ($open < $max) {
@@ -1584,9 +1658,9 @@ class UploadSessionService
     /**
      * @throws UploadRejected 429 too_many_uploads
      */
-    private function assertSessionRoom(int $userId, ?PublicUploadScope $scope = null): void
+    private function assertSessionRoom(int $userId, ?PublicUploadScope $scope = null, ?int $actorId = null): void
     {
-        foreach ($this->sessionLimits($userId, $scope) as [$query, $max]) {
+        foreach ($this->sessionLimits($userId, $scope, $actorId) as [$query, $max]) {
             if ($query()->count() >= $max) {
                 throw new UploadRejected(429, 'too_many_uploads', ['max' => $max]);
             }
@@ -1700,6 +1774,111 @@ class UploadSessionService
             }
         } catch (Throwable $e) {
             report($e);
+        }
+    }
+
+    /**
+     * What the people an owner shared with may reserve on the owner's
+     * space, all together, with uploads still open: half of the room the
+     * owner has left after the owner's own open uploads (nothing more when
+     * the owner has no limit). Their unfinished uploads count against the
+     * owner's quota like the owner's own, so without this cap they could
+     * fill it with announcements alone until the sessions expire; with it
+     * the owner always keeps at least half of the room.
+     *
+     * @throws UploadRejected 413 shared_reserve_full
+     */
+    private function assertRecipientReserve(int $ownerId, int $size): void
+    {
+        $remaining = QuotaGuard::remaining($ownerId);
+
+        if ($remaining === null) {
+            return;
+        }
+
+        $open = $this->openSessions($ownerId)->whereNull('share_id');
+        $ownPending = (int) (clone $open)->whereNull('uploaded_by')->sum('size');
+        $theirs = (int) (clone $open)->whereNotNull('uploaded_by')->sum('size');
+        $cap = intdiv(max(0, $remaining - $ownPending), 2);
+
+        if ($theirs + $size > $cap) {
+            throw new UploadRejected(413, 'shared_reserve_full');
+        }
+    }
+
+    /**
+     * Bytes arrive (or are asked about) for an upload into someone else's
+     * folder: the share must still allow it. When it no longer does, the
+     * session is given up at once, releasing its part and its reservation.
+     *
+     * @throws UploadRejected 409 parent_missing
+     */
+    private function assertUploaderStillMayWrite(UploadSession $session): void
+    {
+        if ($session->uploaded_by === null || $this->uploaderMayWrite($session)) {
+            return;
+        }
+
+        try {
+            $this->cancel($session);
+        } catch (UploadRejected) {
+            // Another request holds it; the next one gives it up.
+        }
+
+        throw new UploadRejected(409, 'parent_missing');
+    }
+
+    /**
+     * Give up the open uploads an account made into an owner's shared
+     * folders that the account may no longer write to (a share removed,
+     * turned to "Can view" or left). Returns how many were given up.
+     */
+    public function releaseRecipientUploads(int $ownerId, int $uploaderId): int
+    {
+        $released = 0;
+
+        UploadSession::query()
+            ->where('user_id', $ownerId)
+            ->where('uploaded_by', $uploaderId)
+            ->whereNull('completed_at')
+            ->orderBy('created_at')
+            ->each(function (UploadSession $session) use (&$released): void {
+                if ($this->uploaderMayWrite($session)) {
+                    return;
+                }
+
+                try {
+                    $this->cancel($session);
+                    $released++;
+                } catch (UploadRejected) {
+                    // Being written right now: append() refuses the next chunk.
+                } catch (Throwable $e) {
+                    report($e);
+                }
+            });
+
+        return $released;
+    }
+
+    /**
+     * Whether the account that opened an upload into someone else's folder
+     * may still add to it (an active account with "edit" there).
+     */
+    private function uploaderMayWrite(UploadSession $session): bool
+    {
+        $uploader = User::query()->find($session->uploaded_by);
+
+        if ($uploader === null) {
+            return false;
+        }
+
+        $access = app(FileAccess::class);
+        $access->forget();
+
+        try {
+            return $access->writableFolderOwner($uploader, $session->parent_id) === (int) $session->user_id;
+        } catch (InvalidParent) {
+            return false;
         }
     }
 

@@ -13,7 +13,7 @@
     },
     "allocation": {
         "title": "Spazio per Tidebox",
-        "description": "Quanto del disco del server può usare Tidebox. Il resto resta al sistema e alle altre app.",
+        "description": "Quanto del disco del server può usare Tidebox, per tutti gli account insieme. Il resto resta al sistema e alle altre app.",
         "disk": "Disco del server · {total}",
         "diskFree": "{free} liberi",
         "barLabel": "Il disco del server: altri dati, file di Tidebox, il resto dello spazio assegnato a Tidebox",

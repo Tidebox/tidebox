@@ -4,6 +4,7 @@ namespace App\Models\Concerns;
 
 use App\Models\File;
 use App\Models\FileVersion;
+use App\Support\WriteActor;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -63,6 +64,15 @@ trait FileContents
      * burst, and content written by an upload is never lost to an editor
      * save that follows it.
      *
+     * A write by an account other than the owner (a folder shared with
+     * "Can edit", see App\Support\WriteActor) always coalesces, whatever
+     * the writer asked: someone the owner shared with can push the owner's
+     * older versions out no faster than one per versions_min_interval, the
+     * pace of normal editing, however often they save, upload or replace.
+     * $asOwner turns that off for a version restore, which takes one
+     * version out for the one it adds and must never discard the current
+     * content.
+     *
      * Blobs that become unreferenced (discarded content, pruned versions,
      * the old thumbnail) are deleted only after the rows are committed, and
      * only when no row refers to them: a failure on the way leaves an unused
@@ -81,10 +91,13 @@ trait FileContents
         ?string $newSha256 = null,
         ?CarbonInterface $modifiedAt = null,
         bool $coalesce = false,
+        bool $asOwner = false,
     ): void {
         if ($this->isFolder()) {
             throw new LogicException('A folder has no content to replace.');
         }
+
+        $coalesce = $coalesce || (! $asOwner && WriteActor::isRecipientOf((int) $this->user_id));
 
         if ($newPath === '') {
             throw new InvalidArgumentException('The new blob path is empty.');
@@ -211,6 +224,7 @@ trait FileContents
                 null,
                 $row->sha256,
                 $row->modified_at,
+                asOwner: true,
             );
         });
     }

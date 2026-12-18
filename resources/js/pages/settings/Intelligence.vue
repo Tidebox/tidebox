@@ -60,7 +60,9 @@ const props = defineProps<{
     paused: boolean;
     photos: number;
     tasks: Task[];
-    /** Paths and shell for the setup commands; null once configured. */
+    /** An admin: sees where the service runs and how to set it up. */
+    admin: boolean;
+    /** Paths and shell for the setup commands; null once configured, and for members. */
     setup: (SetupPaths & { shell: SetupShell }) | null;
     /** Photos analysed per hour and task, last 30 days (UTC hours). */
     history: HistoryPoint[];
@@ -397,9 +399,20 @@ function progress(task: Task): number {
             </Button>
         </section>
 
+        <!-- Not set up yet: a member waits for an admin -->
+        <SettingsSection v-if="!configured && !admin" padded>
+            <p
+                class="flex gap-2 type-body-medium text-on-surface-variant"
+                data-ml-admin-only
+            >
+                <Icon name="info" :size="20" class="mt-px shrink-0" />
+                <span>{{ t('intelligence.setup.adminOnly') }}</span>
+            </p>
+        </SettingsSection>
+
         <!-- Not set up yet: how -->
         <SettingsSection
-            v-if="!configured"
+            v-else-if="!configured"
             :title="t('intelligence.setup.title')"
             padded
         >

@@ -5,9 +5,12 @@ import { useFileContext } from '@/components/files/context';
 import ShareDialog from '@/components/sharing/ShareDialog.vue';
 import { useFileUi } from '@/composables/useFileUi';
 
-/** ui.open('share', { fileId }): public links of a file or folder. */
+/**
+ * ui.open('share', { fileId, tab? }): public links and people of a file
+ * or folder; `tab: 'people'` opens on the people it is shared with.
+ */
 const props = defineProps<{
-    payload: { fileId?: string };
+    payload: { fileId?: string; tab?: 'link' | 'people' };
 }>();
 
 const emit = defineEmits<{
@@ -51,6 +54,7 @@ function refreshListing() {
     <ShareDialog
         v-if="shown"
         :file="shown"
+        :initial-tab="payload.tab === 'people' ? 'people' : 'link'"
         @close="emit('close')"
         @changed="refreshListing"
     />

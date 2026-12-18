@@ -50,7 +50,7 @@ import type {
 import { useFileUi } from '@/composables/useFileUi';
 import { formatBytes, formatDateTime } from '@/composables/useFormat';
 import { fileIcon, iconColor } from '@/lib/files';
-import type { Breadcrumb, FileItem } from '@/lib/files';
+import type { Breadcrumb, FileItem, SharedFolderInfo } from '@/lib/files';
 import { cn } from '@/lib/utils';
 
 /**
@@ -134,15 +134,38 @@ const currentParent = computed<string | null | undefined>(() => {
     return parents.size === 1 ? [...parents][0] : undefined;
 });
 
+/**
+ * A move inside a folder someone shared with the user: the tree starts at
+ * that folder, items cannot leave it. A copy goes to the user's own files.
+ */
+const sharedRoot = computed<{ id: string; name: string } | null>(() => {
+    const shared = page.props.shared as SharedFolderInfo | null | undefined;
+
+    if (copying || !files.isFilesView.value || !shared?.root_id) {
+        return null;
+    }
+
+    return { id: shared.root_id, name: shared.root_name };
+});
+
 /** Open the tree along the folder on screen. */
 const expandPath = computed(() => {
     if (!files.isFilesView.value) {
         return [];
     }
 
-    const crumbs = (page.props.breadcrumbs ?? []) as Breadcrumb[];
+    // A copy out of a shared folder: the user's tree has nothing of it.
+    if (files.folder.value?.can && !sharedRoot.value) {
+        return [];
+    }
 
-    return crumbs.flatMap((crumb) => (crumb.id ? [crumb.id] : []));
+    const crumbs = (page.props.breadcrumbs ?? []) as Breadcrumb[];
+    const ids = crumbs.flatMap((crumb) => (crumb.id ? [crumb.id] : []));
+
+    // Below the shared folder, which is the top of the tree.
+    return sharedRoot.value
+        ? ids.slice(ids.indexOf(sharedRoot.value.id) + 1)
+        : ids;
 });
 
 const alreadyThere = computed(
@@ -993,7 +1016,7 @@ onUnmounted(() => {
             >
                 <!-- Folders used last -->
                 <div
-                    v-if="shownRecents.length"
+                    v-if="shownRecents.length && !sharedRoot"
                     class="flex shrink-0 flex-wrap items-center gap-2 px-4 pb-3 sm:px-6"
                     data-move-recent
                 >
@@ -1042,6 +1065,7 @@ onUnmounted(() => {
                         :disabled-ids="movedFolderIds"
                         :marked-id="currentParent"
                         :expand-path="expandPath"
+                        :root-folder="sharedRoot"
                         :disabled-label="
                             copying ? t('copy.beingCopied') : undefined
                         "

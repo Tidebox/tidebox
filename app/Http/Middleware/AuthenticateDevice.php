@@ -65,6 +65,17 @@ class AuthenticateDevice implements AuthenticatesRequests
             return self::unauthenticated('unauthenticated', 'A valid device token is required.');
         }
 
+        // An admin disabled the account: refused while it stays disabled.
+        // 403, not 401: the token is good and the pairing is kept, so the
+        // app must not treat it as removed (it works again once the account
+        // is enabled). Not a failed attempt either.
+        if ($user->isDisabled()) {
+            return response()->json([
+                'code' => 'account_disabled',
+                'message' => __('users.device_disabled'),
+            ], 403);
+        }
+
         Auth::setUser($user);
         $request->setUserResolver(fn () => $user);
         $request->attributes->set(self::ATTRIBUTE, $device);

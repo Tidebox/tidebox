@@ -24,9 +24,11 @@ const files = useFileContext();
 
 const MEDIA = /^(image|video)\//i;
 
+// The gallery is part of the user's own Photos: not for a shared folder.
 const visible = computed(
     () =>
         files.folder.value !== null &&
+        !files.folder.value.can &&
         files.items.value.some(
             (item) => item.type === 'file' && MEDIA.test(item.mime_type ?? ''),
         ),

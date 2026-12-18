@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Auth;
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Onboarding\WelcomeController;
 use App\Models\User;
 use App\Services\ServerSettings;
 use Illuminate\Http\RedirectResponse;
@@ -63,7 +64,11 @@ class SetupController extends Controller
     {
         abort_unless(self::pending() && $request->session()->get(self::SESSION_KEY), 404);
 
-        $data = Validator::make($request->only('name', 'email', 'password', 'password_confirmation', 'timezone'), [
+        $input = $request->only('name', 'email', 'password', 'password_confirmation', 'timezone');
+        // Stored lowercase, like every address (sign-in lowercases too).
+        $input['email'] = self::normalEmail($input['email'] ?? null);
+
+        $data = Validator::make($input, [
             ...$this->profileRules(),
             'password' => $this->passwordRules(),
             // The welcome step: the browser's own zone, changeable there.
@@ -76,11 +81,15 @@ class SetupController extends Controller
                 return null;
             }
 
-            return User::create([
+            $user = new User([
                 'name' => $data['name'],
                 'email' => $data['email'],
                 'password' => $data['password'],
             ]);
+            // The first account runs the installation.
+            $user->forceFill(['is_admin' => true])->save();
+
+            return $user;
         });
 
         abort_if($user === null, 404);
@@ -96,6 +105,8 @@ class SetupController extends Controller
         // The password was typed a moment ago: the wizard's security and
         // devices steps need no second confirmation.
         $request->session()->passwordConfirmed();
+        // The wizard goes on from step 3 (steps 1 and 2 were this page).
+        $request->session()->put(WelcomeController::AFTER_SETUP, true);
 
         return redirect()->route('welcome');
     }

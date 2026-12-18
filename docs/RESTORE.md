@@ -81,7 +81,7 @@ the SHA-256 of the dump. On PostgreSQL the dump is `pg_dump --format=custom --no
 
 `APP_KEY` from `.env` encrypts some columns (for example the two-factor secrets). A restored database
 without the same key cannot read them: two-factor sign-in breaks until it is removed with
-`php artisan tidebox:user <email> --disable-2fa`.
+`php artisan tidebox:user <email> --disable-2fa`, once for every account that used it.
 
 Keep the key in two places only:
 
@@ -245,7 +245,8 @@ On the same machine or a new one with Docker:
    everything is there, delete `<data>/postgres.old`.
 
 Lost `APP_KEY`? Two-step sign-in cannot be read any more; remove it with
-`docker compose run --rm --no-deps app php artisan tidebox:user <email> --disable-2fa`.
+`docker compose run --rm --no-deps app php artisan tidebox:user <email> --disable-2fa`, once for
+every account that used it.
 
 ## Restoring one file
 
@@ -308,9 +309,12 @@ after the 01:30 dump) holds those blobs.
    sudo -u cloudspace $ASOF php /opt/cloudspace/artisan db:show | head -n 8
    #   ... Database  cloudspace_asof_20270115      <- must be the scratch database
    sudo -u cloudspace mkdir -p /var/lib/cloudspace/asof
-   sudo -u cloudspace $ASOF php /opt/cloudspace/artisan tidebox:manifest \
+   sudo -u cloudspace $ASOF php /opt/cloudspace/artisan tidebox:manifest --user=<e-mail> \
        --path='/Documenti/Contratti' --blob-paths --out=/var/lib/cloudspace/asof/manifest.tsv
    ```
+
+   `--path` is a folder of the account named by `--user` (the e-mail or id it had in that dump);
+   `--user` may be left out only when the dump holds a single account.
 
    Each line is `<path below --path>\t<size>\t<mtime>\t<blob path>` (`-`
    for an empty file). For a
@@ -357,11 +361,14 @@ after the 01:30 dump) holds those blobs.
    and check it in the browser, then move what you need where it belongs:
 
    ```sh
-   sudo -u cloudspace php /opt/cloudspace/artisan tidebox:import \
+   sudo -u cloudspace php /opt/cloudspace/artisan tidebox:import --user=<e-mail> \
        /mnt/hdd/cloudspace/import/asof-20270115 --into='/Restored 2027-01-15' --dry-run
-   sudo -u cloudspace php /opt/cloudspace/artisan tidebox:import \
+   sudo -u cloudspace php /opt/cloudspace/artisan tidebox:import --user=<e-mail> \
        /mnt/hdd/cloudspace/import/asof-20270115 --into='/Restored 2027-01-15'
    ```
+
+   (`--user` names the account that gets the folder; it may be left out on a server with a single
+   account.)
 
    (A single file can just as well be uploaded from the browser.)
 
@@ -415,4 +422,4 @@ Paste the line into the table:
 
 | Date | Dump | Counts match | Notes |
 | --- | --- | --- | --- |
-| _not yet run_ | | | The first drill is part of the go-live checklist. |
+| 2026-12-18 | cloudspace-db-20261218-184732.dump | yes | 20/20 blobs from snapshot latest identical; first drill, run right after go-live |

@@ -13,10 +13,11 @@ use App\Exceptions\Files\StoreUnavailable;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\FileData;
 use App\Models\File;
-use App\Rules\OwnedFolder;
 use App\Rules\SafeFileName;
+use App\Rules\WritableFolder;
 use App\Services\BlobStore;
 use App\Services\FileWriter;
+use App\Services\Sharing\FileAccess;
 use App\Services\WriteOptions;
 use App\Services\WriteResult;
 use App\Support\FileName;
@@ -34,7 +35,8 @@ use Illuminate\Validation\ValidationException;
  *    input ever touches it: what the editor sends is stored byte for byte.
  *    If-Match carries the ETag the editor loaded; a file that changed in
  *    the meantime is a 409 with the current ETag, never a silent overwrite.
- *  - createText: an empty text file in a folder of the owner.
+ *  - createText: an empty text file in a folder of the owner (or in a
+ *    folder another account shared for editing: the file is theirs).
  *  - state: the current ETag and size of a file (cheap; the editor also
  *    calls it to get a fresh XSRF cookie after a 419).
  *
@@ -131,11 +133,14 @@ class ContentController extends Controller
 
             // Saves coalesce (a burst keeps one version from before it),
             // except when the editor overwrites a version saved elsewhere
-            // after a conflict: that one must stay in the history.
+            // after a conflict: that one must stay in the history. Only the
+            // owner may ask for that; someone the file is shared with
+            // always coalesces (File::replaceContents()).
             $options = new WriteOptions(
                 mime: $this->textMimeFor($file),
                 expectedSize: (int) fstat($stream)['size'],
-                coalesce: $request->header('X-Keep-Version') !== '1',
+                coalesce: $request->header('X-Keep-Version') !== '1'
+                    || (int) $file->user_id !== (int) $request->user()->getKey(),
             );
 
             // The shared store lock is taken around the transaction (not
@@ -214,14 +219,15 @@ class ContentController extends Controller
     /**
      * POST /files/text {name, parent_id}: a new, empty text file.
      */
-    public function createText(Request $request): JsonResponse
+    public function createText(Request $request, FileAccess $access): JsonResponse
     {
-        $user = $request->user();
-
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255', new SafeFileName],
-            'parent_id' => ['nullable', 'string', new OwnedFolder((int) $user->id)],
+            'parent_id' => ['nullable', 'string', new WritableFolder],
         ]);
+
+        // A folder shared for editing gets a file of its owner.
+        $user = $access->writableFolderOwner($request->user(), $data['parent_id'] ?? null);
 
         $name = FileName::normalize((string) $data['name']);
         $parentId = $data['parent_id'] ?? null;

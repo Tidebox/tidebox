@@ -7,11 +7,13 @@ use App\Models\File;
 use App\Models\FileVersion;
 use App\Services\StorageUsage;
 use App\Support\FilePaths;
+use App\Support\QuotaGuard;
 use App\Support\StorageAllocation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
 use Throwable;
@@ -19,7 +21,8 @@ use Throwable;
 /**
  * Settings > Storage: how the user's space splits into current files,
  * version history and trash; the files with the largest history; the
- * retention policy; and a way to drop every version at once.
+ * retention policy; a way to drop every version at once; and, for admins,
+ * the space given to Tidebox on the server's disk.
  */
 class StorageController extends Controller
 {
@@ -40,9 +43,12 @@ class StorageController extends Controller
                 'versionsKeep' => max(0, (int) config('tidebox.versions_keep')),
                 'versionsMinInterval' => max(0, (int) config('tidebox.versions_min_interval')),
                 'trashRetentionDays' => max(0, (int) config('tidebox.trash_retention_days')),
-                'quota' => max(0, (int) config('tidebox.storage_quota')),
+                // This account's limit: its own quota or what the server
+                // allocation leaves it, whichever is smaller (0 = none).
+                'quota' => QuotaGuard::limit($userId),
             ],
-            'allocation' => StorageAllocation::for($userId),
+            // The server's disk and the space given to Tidebox: admins only.
+            'allocation' => Gate::allows('admin') ? StorageAllocation::current() : null,
         ]);
     }
 

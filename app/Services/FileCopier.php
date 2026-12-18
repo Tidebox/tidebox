@@ -189,6 +189,7 @@ class FileCopier
      * @param  Collection<int, File>  $nodes
      * @param  array<string, string>  $resolutions
      * @param  array<string, string>  $names  id => name to give the copy instead of the source's
+     * @param  int|null  $destinationUserId  whose tree $target (null: the root) is in; by default the sources' owner
      *
      * @throws InvalidSource
      * @throws InvalidParent
@@ -203,6 +204,7 @@ class FileCopier
         array $resolutions = [],
         array $names = [],
         bool $expand = true,
+        ?int $destinationUserId = null,
     ): CopyPlan {
         $plan = new CopyPlan;
         $plan->expanded = $expand;
@@ -213,7 +215,8 @@ class FileCopier
             return $plan;
         }
 
-        $plan->userId = (int) $nodes->first()->user_id;
+        $plan->sourceUserId = (int) $nodes->first()->user_id;
+        $plan->userId = $destinationUserId ?? $plan->sourceUserId;
         $plan->onFileConflict = self::normalize($onFileConflict, TreeMover::FILE_POLICIES);
         $onConflict = self::normalize($onConflict, TreeMover::POLICIES);
 
@@ -227,7 +230,7 @@ class FileCopier
             ? null
             : $this->tree->resolveFolder((string) $target->id, $plan->userId);
 
-        $sources = $this->freshSources($plan->userId, $nodes);
+        $sources = $this->freshSources($plan->sourceUserId, $nodes);
 
         $this->assertNoCycle($sources, $destination);
 
@@ -297,8 +300,10 @@ class FileCopier
             return;
         }
 
-        if (File::wouldExceedQuota($userId, $bytes)) {
-            throw new CopyFailed(CopyFailed::QUOTA);
+        try {
+            QuotaGuard::assertCached($userId, $bytes);
+        } catch (QuotaExceeded $e) {
+            throw new CopyFailed(CopyFailed::QUOTA, $e);
         }
 
         $free = $this->freeDiskBytes();
@@ -473,7 +478,7 @@ class FileCopier
 
             foreach (array_chunk($frontier, FileTree::CHUNK) as $parents) {
                 $rows = DB::table('files')
-                    ->where('user_id', $plan->userId)
+                    ->where('user_id', $plan->sourceUserId)
                     ->whereIn('parent_id', $parents)
                     ->where('is_trashed', false)
                     ->orderBy('id')
@@ -562,7 +567,7 @@ class FileCopier
         $policy = ['file' => $plan->onFileConflict, 'folder' => TreeMover::MERGE];
 
         File::query()
-            ->where('user_id', $plan->userId)
+            ->where('user_id', $plan->sourceUserId)
             ->where('parent_id', $source->id)
             ->notTrashed()
             ->chunkById(self::PAGE, function (Collection $children) use ($plan, $destinationId, $policy, $inside): void {
@@ -814,25 +819,27 @@ class FileCopier
      */
     private function commit(CopyPlan $plan): array
     {
-        return DB::transaction(function () use ($plan): array {
-            // The user row first, then file rows: the order every writer keeps.
+        // The rows are built before the transaction: the quota locks are
+        // held only for the checks and the inserts.
+        $now = CarbonImmutable::now();
+        $columns = $this->columns();
+        $chunks = array_map(
+            fn (array $chunk): array => array_map(fn (array $row): array => $this->buildRow($plan, $row, $columns, $now), $chunk),
+            array_chunk($plan->rows, self::INSERT_CHUNK),
+        );
+
+        return DB::transaction(function () use ($plan, $chunks): array {
+            // The user row first, then file rows: the order every writer
+            // keeps. One quota check for the whole copy.
             QuotaGuard::lock($plan->userId);
             QuotaGuard::assert($plan->userId, $plan->bytes);
 
             $this->assertDestinationsLive($plan);
             $this->assertNamesFree($plan);
 
-            $now = CarbonImmutable::now();
-            $columns = $this->columns();
             $inserted = [];
 
-            foreach (array_chunk($plan->rows, self::INSERT_CHUNK) as $chunk) {
-                $values = [];
-
-                foreach ($chunk as $row) {
-                    $values[] = $this->buildRow($plan, $row, $columns, $now);
-                }
-
+            foreach ($chunks as $values) {
                 $this->tree->guarded(fn () => DB::table('files')->insert($values));
 
                 array_push($inserted, ...$values);

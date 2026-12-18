@@ -5,9 +5,11 @@ import { useI18n } from 'vue-i18n';
 import { useFormat } from '@/composables/useFormat';
 
 /**
- * The shared `storage` prop. `quota` is 0 when no quota is configured;
- * `free` is what can still be stored (the rest of the quota, capped by the
- * free space of the disk) or null when the server cannot tell.
+ * The shared `storage` prop. `quota` is this account's effective limit
+ * (its personal quota or what the server allocation leaves it, whichever
+ * is smaller), 0 when neither applies; `free` is what can still be stored
+ * (the rest of that limit, capped by the free space of the disk) or null
+ * when the server cannot tell.
  */
 type StorageProp = {
     used?: number | null;

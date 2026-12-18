@@ -28,7 +28,13 @@ class CopyRequests
     ) {}
 
     /**
-     * @param  list<string>  $ids  ids of live items of the user
+     * $userId owns the destination (the copies, the quota). By default the
+     * sources are theirs too; the web app passes $sourceUserId when a copy
+     * leaves or enters a folder shared between accounts (after checking
+     * access), and $requesterId, the account the background copy reports
+     * to.
+     *
+     * @param  list<string>  $ids  ids of live items of the sources' owner
      * @param  array<mixed, mixed>  $resolutions  {id: policy}; malformed keys are ignored
      * @return CopyResult|array{queued: true, job: string, nodes: int, bytes: int}
      *
@@ -47,14 +53,18 @@ class CopyRequests
         string $onConflict = TreeMover::KEEP_BOTH,
         string $onFileConflict = TreeMover::KEEP_BOTH,
         array $resolutions = [],
+        ?int $sourceUserId = null,
+        ?int $requesterId = null,
     ): CopyResult|array {
         $ids = self::normalizeIds($ids);
         $resolutions = self::normalizeResolutions($resolutions);
+        $sourceUserId ??= $userId;
+        $requesterId ??= $userId;
 
         $target = $this->tree->resolveFolder($targetId, $userId);
 
         $nodes = File::query()
-            ->where('user_id', $userId)
+            ->where('user_id', $sourceUserId)
             ->whereIn('id', $ids)
             ->notTrashed()
             ->get()
@@ -70,12 +80,22 @@ class CopyRequests
         if (! FileCopier::fitsInRequest($estimate['nodes'], $estimate['bytes'])) {
             // Check what can be checked now (names under "fail", the
             // cycle, room for the copy), then hand the work over.
-            $this->copier->plan($selection, $target, $onConflict, $onFileConflict, $resolutions, expand: false);
+            $this->copier->plan($selection, $target, $onConflict, $onFileConflict, $resolutions, expand: false, destinationUserId: $userId);
             $this->copier->assertFits($userId, $estimate['bytes']);
 
-            $job = $this->jobs->queued($userId, count($ids), $target?->id, $target?->name);
+            $job = $this->jobs->queued($requesterId, count($ids), $target?->id, $target?->name);
 
-            CopyFiles::dispatch($userId, $ids, $target?->id, $onConflict, $onFileConflict, $resolutions, $job);
+            CopyFiles::dispatch(
+                $requesterId,
+                $ids,
+                $target?->id,
+                $onConflict,
+                $onFileConflict,
+                $resolutions,
+                $job,
+                $sourceUserId === $requesterId ? null : $sourceUserId,
+                $userId === $requesterId ? null : $userId,
+            );
 
             return [
                 'queued' => true,
@@ -90,7 +110,9 @@ class CopyRequests
         @set_time_limit(0);
         ignore_user_abort(true);
 
-        return $this->copier->copy($selection, $target, $onConflict, $onFileConflict, $resolutions);
+        return $this->copier->execute(
+            $this->copier->plan($selection, $target, $onConflict, $onFileConflict, $resolutions, destinationUserId: $userId),
+        );
     }
 
     /**

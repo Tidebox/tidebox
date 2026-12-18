@@ -55,8 +55,11 @@ const actions: FileActionDef[] = [
         group: 'open',
         order: 20,
         placement: ['item', 'preview'],
-        // The folder listing is the location itself.
-        visible: ({ view }) => view === 'search' || view === 'starred',
+        // The folder listing is the location itself. The topmost item of
+        // a share has no location the user can open (it is the owner's).
+        visible: ({ view, item }) =>
+            (view === 'search' || view === 'starred') &&
+            (!item.can || !!item.parent_path),
         run: ({ item }) => router.visit(locationHref(item)),
     },
 ];

@@ -12,7 +12,8 @@ use Illuminate\Support\Facades\DB;
  *
  *   child_count  on folders: how many items (not in the trash) are
  *                directly inside, photos and videos left out (the Files
- *                view does not list them)
+ *                view does not list them) unless $withMedia (the folders
+ *                shared by another account list everything)
  *   duration     on videos: length in seconds from media_metadata, null
  *                while the video has not been inspected yet
  *
@@ -32,7 +33,7 @@ final class ListingExtras
      * @param  TCollection  $files
      * @return TCollection the same collection
      */
-    public static function for(Collection $files): Collection
+    public static function for(Collection $files, bool $withMedia = false): Collection
     {
         if ($files->isEmpty()) {
             return $files;
@@ -42,7 +43,7 @@ final class ListingExtras
         $videos = $files->filter(fn (File $file) => $file->type === 'file'
             && str_starts_with((string) $file->mime_type, 'video/'));
 
-        $counts = self::childCounts($folders->pluck('id')->all());
+        $counts = self::childCounts($folders->pluck('id')->all(), $withMedia);
 
         foreach ($folders as $folder) {
             $folder->setAttribute('child_count', $counts[strtolower((string) $folder->id)] ?? 0);
@@ -61,7 +62,7 @@ final class ListingExtras
      * @param  list<string>  $ids
      * @return array<string, int> folder id (lower case) => items but photos and videos
      */
-    private static function childCounts(array $ids): array
+    private static function childCounts(array $ids, bool $withMedia): array
     {
         $counts = [];
 
@@ -69,7 +70,7 @@ final class ListingExtras
             $rows = File::query()
                 ->whereIn('parent_id', $chunk)
                 ->notTrashed()
-                ->withoutMedia()
+                ->when(! $withMedia, fn ($query) => $query->withoutMedia())
                 ->groupBy('parent_id')
                 ->select('parent_id', DB::raw('count(*) as aggregate'))
                 ->toBase()

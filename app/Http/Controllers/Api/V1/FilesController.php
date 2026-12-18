@@ -16,17 +16,19 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * One item: read it (with its rev as ETag), its trail from the root,
- * rename and star it.
+ * rename and star it. (people_sharing) Items other accounts shared with the
+ * user too: read with "view", renamed (and a folder's look changed) with
+ * "edit" from a folder above them; the star stays the owner's.
  */
 class FilesController extends ApiController
 {
     /** GET /api/v1/files/{file}: the item, in the trash or not. */
     public function show(Request $request, string $file): Response
     {
-        $item = $this->ownedItem($request, $file);
+        $item = $this->reachableItem($request, $file);
         $etag = '"r'.(int) $item->rev.'"';
 
-        $response = response()->json(['item' => FileItem::from($item)]);
+        $response = response()->json(['item' => $this->itemJson($request, $item)]);
         $response->headers->set('ETag', $etag);
 
         $ifNoneMatch = array_map('trim', explode(',', (string) $request->header('If-None-Match', '')));
@@ -42,10 +44,26 @@ class FilesController extends ApiController
         return $response;
     }
 
-    /** GET /api/v1/files/{file}/path: root first, the item last. */
+    /**
+     * GET /api/v1/files/{file}/path: root first, the item last. For an item
+     * shared with the user: from the topmost folder shared with them (no
+     * root entry, nothing of the owner's tree above it) and "shared": true.
+     */
     public function path(Request $request, string $file, FileTree $tree): JsonResponse
     {
-        $item = $this->ownedItem($request, $file);
+        $item = $this->reachableItem($request, $file);
+
+        if ((int) $item->user_id !== $this->userId($request)) {
+            $path = [];
+
+            foreach ($this->access()->pathFromRoot($this->user($request), $item) as $crumb) {
+                $path[] = ['id' => $crumb['id'], 'name' => $crumb['name'], 'is_trashed' => false];
+            }
+
+            $path[] = ['id' => (string) $item->id, 'name' => $item->name, 'is_trashed' => false];
+
+            return response()->json(['path' => $path, 'shared' => true]);
+        }
 
         $path = [['id' => null, 'name' => null]];
 
@@ -73,10 +91,25 @@ class FilesController extends ApiController
             throw ValidationException::withMessages(['name' => 'Send a new name, is_starred, color or icon.']);
         }
 
-        $item = $this->ownedItem($request, $file);
+        $item = $this->reachableItem($request, $file);
 
         if ($item->is_trashed) {
             throw ApiProblem::trashed();
+        }
+
+        // Someone else's item: the star is the owner's own mark, a new name
+        // or look needs "edit" from a folder above it (never the shared item
+        // itself).
+        if ((int) $item->user_id !== $this->userId($request)) {
+            $user = $this->user($request);
+
+            if (array_key_exists('is_starred', $data)) {
+                throw ApiProblem::permissionDenied('Only the owner can star this item.');
+            }
+
+            if (! $this->access()->allows($user, $item, 'manage')) {
+                throw ApiProblem::permissionDenied();
+            }
         }
 
         if ($appearance !== [] && $item->type !== 'folder') {
@@ -96,13 +129,13 @@ class FilesController extends ApiController
             $existing = $tree->liveChild((int) $item->user_id, $item->parent_id, FileName::normalize((string) $data['name']), (string) $item->id);
 
             throw new ApiProblem(409, 'name_conflict', $e->getMessage(), [
-                'existing' => $existing === null ? null : FileItem::from($this->reload($existing)),
+                'existing' => $existing === null ? null : $this->itemJson($request, $this->reload($existing)),
             ]);
         }
 
         $fresh = $this->reload($item);
 
-        $response = response()->json(['item' => FileItem::from($fresh)]);
+        $response = response()->json(['item' => $this->itemJson($request, $fresh)]);
         $response->headers->set('ETag', '"r'.(int) $fresh->rev.'"');
 
         return $response;

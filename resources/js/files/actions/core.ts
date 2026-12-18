@@ -2,7 +2,7 @@ import { router } from '@inertiajs/vue3';
 import { toast } from 'vue-sonner';
 import type { FileActionDef } from '@/files/registry';
 import { i18n } from '@/i18n';
-import { downloadUrl } from '@/lib/files';
+import { canDo, downloadUrl, isOwn } from '@/lib/files';
 import type { FileItem } from '@/lib/files';
 import { markLeaving } from '@/lib/motion';
 import { downloadAsZip, folderZipUrl } from '@/lib/zipDownload';
@@ -15,17 +15,66 @@ function isShared(item: FileItem): boolean {
     return (item.shares_count ?? 0) > 0;
 }
 
-/** After a delete: say what happened and offer to take it back. */
-function trashed(ids: string[]): void {
+/** Ids per request to /files/bulk (the server takes at most this many). */
+const BULK_MAX = 1000;
+
+/**
+ * Posts a bulk action in parts of BULK_MAX ids, one after the other;
+ * `done` runs once, after the last part, with whether every part went
+ * through.
+ */
+function postBulk(
+    action: 'trash' | 'restore',
+    ids: string[],
+    done?: (ok: boolean) => void,
+): void {
+    const parts: string[][] = [];
+
+    for (let start = 0; start < ids.length; start += BULK_MAX) {
+        parts.push(ids.slice(start, start + BULK_MAX));
+    }
+
+    let ok = true;
+
+    const next = (index: number): void => {
+        router.post(
+            '/files/bulk',
+            { action, ids: parts[index] },
+            {
+                preserveScroll: true,
+                onError: () => {
+                    ok = false;
+                },
+                onFinish: () => {
+                    if (ok && index + 1 < parts.length) {
+                        next(index + 1);
+                    } else {
+                        done?.(ok);
+                    }
+                },
+            },
+        );
+    };
+
+    next(0);
+}
+
+/**
+ * After a delete: say what happened and offer to take it back. Items of a
+ * folder someone shared went to the owner's trash: only the owner can
+ * restore them, so there is no Undo.
+ */
+function trashed(ids: string[], own: boolean): void {
+    if (!own) {
+        toast(t('files.trashedToOwnerToast', ids.length));
+
+        return;
+    }
+
     toast(t('files.trashedToast', ids.length), {
         action: {
             label: t('files.undo'),
-            onClick: () =>
-                router.post(
-                    '/files/bulk',
-                    { action: 'restore', ids },
-                    { preserveScroll: true },
-                ),
+            onClick: () => postBulk('restore', ids),
         },
     });
 }
@@ -47,6 +96,7 @@ const actions: FileActionDef[] = [
         group: 'organize',
         order: 10,
         placement: 'item',
+        visible: ({ item }) => canDo(item, 'rename'),
         run: ({ item, files }) => files.startRename(item),
     },
     {
@@ -56,7 +106,8 @@ const actions: FileActionDef[] = [
         group: 'organize',
         order: 15,
         placement: 'item',
-        visible: ({ item }) => item.type === 'folder' && !item.trashed_at,
+        visible: ({ item }) =>
+            item.type === 'folder' && !item.trashed_at && canDo(item, 'rename'),
         run: ({ item, files }) => {
             files.customizingFolder.value = item;
         },
@@ -71,6 +122,8 @@ const actions: FileActionDef[] = [
         group: 'organize',
         order: 20,
         placement: ['item', 'preview'],
+        // Stars are the user's own list: not on someone else's items.
+        visible: ({ item }) => isOwn(item),
         run: ({ item }) =>
             router.patch(
                 `/files/${item.id}`,
@@ -86,6 +139,8 @@ const actions: FileActionDef[] = [
         group: 'share',
         order: 10,
         placement: ['item', 'preview'],
+        // Only the owner shares (no resharing).
+        visible: ({ item }) => isOwn(item),
         run: ({ item, ui }) => ui.open('share', { fileId: item.id }),
     },
     {
@@ -121,23 +176,23 @@ const actions: FileActionDef[] = [
         order: 10,
         danger: true,
         placement: ['item', 'bulk'],
+        visible: ({ items }) => items.every((item) => canDo(item, 'delete')),
         run: ({ items }) => {
             const ids = items.map((item) => item.id);
+            const own = items.every(isOwn);
 
             // The items shrink away while the request runs; any still
             // listed afterwards (an error) come back.
             markLeaving(ids, true);
 
             // Trashed ids drop out of the selection with the listing.
-            router.post(
-                '/files/bulk',
-                { action: 'trash', ids },
-                {
-                    preserveScroll: true,
-                    onSuccess: () => trashed(ids),
-                    onFinish: () => markLeaving(ids, false),
-                },
-            );
+            postBulk('trash', ids, (ok) => {
+                markLeaving(ids, false);
+
+                if (ok) {
+                    trashed(ids, own);
+                }
+            });
         },
     },
 ];

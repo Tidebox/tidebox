@@ -102,5 +102,35 @@
     "copy": "Copia",
     "closeEditor": "Chiudi modifica",
     "permissionQuestion": "Chi apre il link può",
-    "passwordProtect": "Proteggi con una password"
+    "passwordProtect": "Proteggi con una password",
+    "tabs": {
+        "link": "Link",
+        "people": "Persone"
+    },
+    "people": {
+        "hint": "Condividi con le persone che hanno un account su questo server. Lo trovano in «Condivisi con me».",
+        "searchPlaceholder": "Cerca persone",
+        "permissions": {
+            "view": "Può vedere",
+            "edit": "Può modificare"
+        },
+        "noMatches": "Nessun account corrisponde.",
+        "noOthers": "Su questo server non ci sono altri account.",
+        "inTrashNotice": "Questo elemento è nel cestino: le persone qui sotto non possono aprirlo finché non lo ripristini.",
+        "withAccess": "Nessuno ha accesso | Una persona ha accesso | {n} persone hanno accesso",
+        "none": "Solo tu puoi vedere questo elemento.",
+        "inactive": "Account disattivato",
+        "remove": "Rimuovi accesso",
+        "removeTitle": "Rimuovere l'accesso?",
+        "removeMessage": "{name} non vedrà più «{item}».",
+        "editHint": "Può vedere: aprire, scaricare e copiare. Può modificare: anche aggiungere, rinominare, spostare ed eliminare all'interno; gli elementi eliminati vanno nel tuo cestino e i caricamenti occupano il tuo spazio.",
+        "added": "Condiviso con {name}",
+        "changed": "Accesso modificato",
+        "removed": "{name} non ha più accesso",
+        "loadFailed": "Impossibile caricare le persone di questo elemento.",
+        "pageTitle": "Condivisi con persone",
+        "manage": "Gestisci",
+        "alreadyAll": "Hai già condiviso con tutte le persone di questo server.",
+        "alreadyMatching": "Chi corrisponde ha già accesso."
+    }
 }

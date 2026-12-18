@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\File;
 use App\Services\Ml\MlTexts;
+use App\Services\Sharing\FileAccess;
 use App\Support\FileKind;
 use App\Support\FileName;
 use Carbon\CarbonImmutable;
@@ -212,20 +213,42 @@ class FileSearch
      * order ends with the id, so pages never overlap or skip rows). Active
      * public links are counted as shares_count. $filesOnly leaves folders out.
      *
+     * With $withShared (the web app, and the mobile API's search with
+     * shared=1 under people_sharing) the items
+     * inside trees other accounts shared with the user are searched as
+     * well, by name only (the text the ML service read in the owner's
+     * pictures stays the owner's); the caller checks and annotates them
+     * (FileAccess) and hides what is the owner's business.
+     *
      * @param  array{q: string, type: ?string, date: ?string, from: ?string, to: ?string, size: ?string, starred: bool}  $params
      * @return Builder<File>
      */
-    public function query(int $userId, array $params, string $sort, bool $filesOnly = false): Builder
+    public function query(int $userId, array $params, string $sort, bool $filesOnly = false, bool $withShared = false): Builder
     {
         $terms = $this->terms($params['q']);
-        $query = File::query()
+        [$sharedSql, $sharedBindings] = FileAccess::sharedTreeSql($userId);
+        $id = (new File)->qualifyColumn('id');
+
+        $textual = $terms !== [] && $this->texts->searchable($userId);
+        $own = fn (Builder $q) => $q
             ->where('user_id', $userId)
-            ->notTrashed()
             ->when(
-                $terms !== [] && $this->texts->searchable($userId),
-                fn (Builder $q) => $q->nameOrTextContainsAll($terms),
-                fn (Builder $q) => $q->nameContainsAll($terms),
+                $textual,
+                fn (Builder $match) => $match->nameOrTextContainsAll($terms),
+                fn (Builder $match) => $match->nameContainsAll($terms),
+            );
+
+        $query = File::query()
+            ->when(
+                $withShared,
+                fn (Builder $q) => $q->where(fn (Builder $scope) => $scope
+                    ->where($own)
+                    ->orWhere(fn (Builder $shared) => $shared
+                        ->whereRaw("{$id} IN ({$sharedSql})", $sharedBindings)
+                        ->nameContainsAll($terms))),
+                fn (Builder $q) => $q->where($own),
             )
+            ->notTrashed()
             ->withCount(['shares as shares_count' => fn (Builder $shares) => $shares->active()]);
 
         if ($filesOnly) {

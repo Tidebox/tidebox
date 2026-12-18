@@ -1,0 +1,131 @@
+{
+    "nav": "Utenti",
+    "navHint": "Account e inviti",
+    "title": "Utenti",
+    "description": "Tutte le persone che possono accedere a questo server: invitane altre, scegli il loro ruolo e quanto spazio hanno.",
+    "summary": {
+        "accounts": "{n} account | {n} account",
+        "active": "{n} attivi",
+        "invites": "{n} invito in attesa | {n} inviti in attesa",
+        "allocation": "{used} di {total} usati da tutti",
+        "noAllocation": "{used} usati da tutti, nessun limite del server",
+        "allocationLabel": "Spazio per Tidebox, tutti gli account insieme"
+    },
+    "list": {
+        "title": "Account",
+        "invitesTitle": "Inviti",
+        "invitesHint": "Link che nessuno ha ancora usato. Un link viene mostrato una sola volta: se è andato perso, creane uno nuovo."
+    },
+    "you": "Tu",
+    "role": {
+        "label": "Ruolo",
+        "admin": "Amministratore",
+        "member": "Utente",
+        "adminHint": "Gestisce il server: utenti, spazio per Tidebox, backup e impostazioni del server.",
+        "memberHint": "Ha i propri file, foto e condivisioni."
+    },
+    "status": {
+        "active": "Attivo",
+        "disabled": "Disattivato",
+        "deleting": "Eliminazione in corso",
+        "pending": "Invito in attesa",
+        "expired": "Invito scaduto"
+    },
+    "usage": {
+        "ofQuota": "{used} di {quota}",
+        "noLimit": "{used}, nessun limite",
+        "barLabel": "Spazio usato da {name}"
+    },
+    "menu": {
+        "more": "Altre azioni per {name}",
+        "makeAdmin": "Rendi amministratore",
+        "makeMember": "Rendi utente",
+        "quota": "Limite di spazio",
+        "passwordLink": "Link per reimpostare la password",
+        "disable": "Disattiva",
+        "enable": "Riattiva",
+        "delete": "Elimina account",
+        "copyAgain": "Crea nuovo link",
+        "revoke": "Revoca invito"
+    },
+    "invite": {
+        "button": "Invita persona",
+        "title": "Invita persona",
+        "description": "Tidebox crea un link che crea l'account. Copialo e invialo tu: questo server non invia e-mail.",
+        "email": "E-mail (facoltativa)",
+        "emailHint": "Se la inserisci, la persona non potrà cambiarla.",
+        "name": "Nome (facoltativo)",
+        "namePlaceholder": "Mostrato nella pagina dell'invito",
+        "submit": "Crea link",
+        "submitting": "Creazione…",
+        "noEmail": "Nessuna e-mail indicata",
+        "validUntil": "Valido fino al {date}",
+        "expiredOn": "Scaduto il {date}"
+    },
+    "quota": {
+        "label": "Limite di spazio",
+        "none": "Nessun limite",
+        "custom": "Personalizzato…",
+        "customLabel": "Limite in GB",
+        "hint": "Vale comunque anche lo spazio di Tidebox sul server, condiviso da tutti gli account.",
+        "title": "Limite di spazio di {name}",
+        "description": "Quanto può archiviare {name}, versioni e cestino compresi. I file già salvati non vengono mai rimossi.",
+        "save": "Salva",
+        "saving": "Salvataggio…",
+        "gb": "{n} GB"
+    },
+    "link": {
+        "inviteTitle": "Link di invito pronto",
+        "resetTitle": "Link per reimpostare la password pronto",
+        "inviteText": "Invia questo link a {who}. Funziona una volta sola, fino al {date}.",
+        "resetText": "Invia questo link a {who}. Funziona una volta sola, fino al {date}. Usandolo, {who} viene disconnesso da tutti i browser; telefoni associati e app WebDAV restano collegati.",
+        "someone": "la persona che inviti",
+        "once": "È l'unica volta in cui il link viene mostrato.",
+        "copy": "Copia link",
+        "copied": "Copiato",
+        "copyFailed": "Non è stato possibile copiare il link: selezionalo e copialo a mano.",
+        "done": "Fatto",
+        "resetTextSignedOut": "Invia questo link a {who}. Funziona una volta sola, fino al {date}. Usandolo, {who} viene disconnesso da tutti i browser. Telefoni associati e app WebDAV sono già stati disconnessi: vanno ricollegati dopo aver impostato la nuova password."
+    },
+    "confirm": {
+        "disableTitle": "Disattivare {name}?",
+        "disableText": "{name} viene disconnesso ovunque e non può accedere, sincronizzare o usare i link pubblici finché non riattivi l'account. Non viene eliminato nulla.",
+        "disable": "Disattiva",
+        "disabling": "Disattivazione…",
+        "deleteTitle": "Eliminare {name}?",
+        "deleteText": "Tutti i file, le versioni, gli elementi nel cestino, le condivisioni, gli album e i dispositivi di {name} vengono eliminati per sempre. Non si può annullare.",
+        "deleteType": "Scrivi {email} per confermare",
+        "delete": "Elimina per sempre",
+        "deleting": "Eliminazione…",
+        "deleteOnlyDisabled": "Si può eliminare solo un account disattivato: prima disattivalo. Due passaggi, così un account non viene mai eliminato per errore.",
+        "revokeTitle": "Revocare questo invito?",
+        "revokeText": "Il link smette subito di funzionare.",
+        "revoke": "Revoca",
+        "renewTitle": "Creare un nuovo link?",
+        "renewText": "Il link inviato prima smette di funzionare, quello nuovo vale {days} giorni.",
+        "renew": "Crea nuovo link",
+        "resetTitle": "Creare un link per reimpostare la password di {name}?",
+        "resetText": "Il link funziona una volta sola, per {hours} ore. Un link creato prima per {name} smette di funzionare.",
+        "resetSignOut": "Disconnetti anche telefoni e app",
+        "resetSignOutHint": "Rimuove subito i telefoni associati e le password per app WebDAV di {name}, per un dispositivo perso o rubato. Altrimenti continuano a funzionare.",
+        "reset": "Crea link",
+        "resetting": "Creazione del link…"
+    },
+    "invitation": {
+        "headTitle": "Invito",
+        "title": "Sei stato invitato su Tidebox",
+        "description": "Su {server}. Crea il tuo account per iniziare.",
+        "submit": "Crea account",
+        "invalidTitle": "Questo link di invito non funziona",
+        "invalidText": "Potrebbe essere scaduto o già usato. Chiedi un nuovo link a chi ti ha invitato.",
+        "toLogin": "Vai all'accesso"
+    },
+    "passwordLink": {
+        "headTitle": "Nuova password",
+        "title": "Imposta una nuova password",
+        "description": "Per {email}. Tutti i browser collegati a questo account vengono disconnessi.",
+        "submit": "Salva password",
+        "invalidTitle": "Questo link non funziona",
+        "invalidText": "Potrebbe essere scaduto o già usato. Chiedi un nuovo link all'amministratore di questo server."
+    }
+}

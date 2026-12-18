@@ -1,5 +1,6 @@
 import type { FileActionDef } from '@/files/registry';
 import { isEditableText } from '@/lib/fileKinds';
+import { canDo } from '@/lib/files';
 
 /**
  * "Edit": opens a text or code file straight in the editor (the preview
@@ -16,6 +17,7 @@ const actions: FileActionDef[] = [
         placement: 'item',
         visible: ({ item }) =>
             item.type === 'file' &&
+            canDo(item, 'edit') &&
             isEditableText(item.name, item.mime_type, item.size_raw),
         run: ({ item, ui }) =>
             ui.open('preview', { fileId: item.id, edit: true }),

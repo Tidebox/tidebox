@@ -114,6 +114,12 @@ final class QuickLogin
             throw QuickLoginRefused::matchRequired();
         }
 
+        // A disabled account cannot be signed in to (its sessions and
+        // devices are refused before they get here anyway).
+        if ($user->isDisabled()) {
+            throw QuickLoginRefused::otherAccount();
+        }
+
         $userId = (int) $user->getKey();
         $allowed = $requireMatch ? LoginRequest::MAX_FAILED_MATCHES_BY_ID : LoginRequest::MAX_FAILED_MATCHES;
 
@@ -233,6 +239,11 @@ final class QuickLogin
             }
 
             $user = $row->user_id === null ? null : User::query()->find($row->user_id);
+
+            // Disabled since the approval: no sign-in.
+            if ($user?->isDisabled()) {
+                $user = null;
+            }
 
             $row->status = $user === null ? LoginRequest::EXPIRED : LoginRequest::CONSUMED;
             $row->consumed_at = $user === null ? null : now();

@@ -43,10 +43,18 @@ const { t } = useI18n();
 const page = usePage();
 
 // ── Navigation ───────────────────────────────────────────────────────────────
+// A folder reached through a share (its trail starts at "Shared with me")
+// belongs to "Shared with me", not to Files.
+const navUrl = computed(() => {
+    const crumbs = page.props.breadcrumbs as { href?: string }[] | undefined;
+
+    return crumbs?.[0]?.href === '/shared' ? '/shared' : page.url;
+});
+
 const entries = computed(() =>
     shellNavEntries.map((entry) => ({
         ...entry,
-        active: isNavEntryActive(entry, page.url),
+        active: isNavEntryActive(entry, navUrl.value),
     })),
 );
 
@@ -210,6 +218,22 @@ const uploads = useUpload();
 // phones have no folder picker; plain Upload still works there.
 const folderPickerSupported = supportsFolderPicker();
 
+// Nothing can be added on "Shared with me" (no folder of its own) nor in a
+// folder someone shared without "Can edit": "+ New" says so instead of
+// sending files somewhere the user did not mean.
+const newBlocked = computed<'shared' | 'view-only' | null>(() => {
+    if (/^\/shared(\/|\?|$)/i.test(page.url)) {
+        return 'shared';
+    }
+
+    const folder = page.props.folder as
+        | { can?: { edit?: boolean } | null }
+        | null
+        | undefined;
+
+    return folder?.can?.edit === false ? 'view-only' : null;
+});
+
 // Uploads go to the folder on screen, or to the root from any other page.
 const parentId = computed(() => {
     const match = page.url.match(/^\/files\/([0-9a-f-]{36})/i);
@@ -352,7 +376,19 @@ const navIdle =
                     </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="start" class="w-60">
-                    <template v-if="onFolderListing">
+                    <p
+                        v-if="newBlocked"
+                        class="flex gap-2 px-3 py-2 type-body-small text-on-surface-variant"
+                        data-shell="new-blocked"
+                    >
+                        <Icon name="info" :size="18" class="shrink-0" />
+                        {{
+                            newBlocked === 'shared'
+                                ? t('sharedWithMe.newHintList')
+                                : t('sharedWithMe.newHintViewOnly')
+                        }}
+                    </p>
+                    <template v-else-if="onFolderListing">
                         <DropdownMenuItem
                             data-shell="new-folder"
                             @select="newFolder"
@@ -379,21 +415,23 @@ const navIdle =
                         </DropdownMenuSub>
                         <DropdownMenuSeparator />
                     </template>
-                    <DropdownMenuItem
-                        data-shell="upload"
-                        @select="fileInput?.click()"
-                    >
-                        <Icon name="upload_file" :size="20" />
-                        {{ t('shell.upload.button') }}
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                        v-if="folderPickerSupported"
-                        data-shell="upload-folder"
-                        @select="folderInput?.click()"
-                    >
-                        <Icon name="drive_folder_upload" :size="20" />
-                        {{ t('upload.folderButton') }}
-                    </DropdownMenuItem>
+                    <template v-if="!newBlocked">
+                        <DropdownMenuItem
+                            data-shell="upload"
+                            @select="fileInput?.click()"
+                        >
+                            <Icon name="upload_file" :size="20" />
+                            {{ t('shell.upload.button') }}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                            v-if="folderPickerSupported"
+                            data-shell="upload-folder"
+                            @select="folderInput?.click()"
+                        >
+                            <Icon name="drive_folder_upload" :size="20" />
+                            {{ t('upload.folderButton') }}
+                        </DropdownMenuItem>
+                    </template>
                 </DropdownMenuContent>
             </DropdownMenu>
             <input

@@ -230,13 +230,14 @@ class FileWriter
      * before a byte is read. The binding check is made again under the
      * quota lock when the row is written.
      *
+     * $reservedOwn / $reservedAll: bytes promised to open upload sessions
+     * of this account / of every account (see QuotaGuard::assert()).
+     *
      * @throws QuotaExceeded
      */
-    public function assertQuota(int $userId, int $deltaBytes): void
+    public function assertQuota(int $userId, int $deltaBytes, int $reservedOwn = 0, int $reservedAll = 0): void
     {
-        if (File::wouldExceedQuota($userId, $deltaBytes)) {
-            throw new QuotaExceeded($deltaBytes);
-        }
+        QuotaGuard::assertCached($userId, $deltaBytes, $reservedOwn, $reservedAll);
     }
 
     /**
@@ -397,8 +398,11 @@ class FileWriter
         }
 
         $file = DB::transaction(function () use ($existing, $blob, $sha256, $mime, $modifiedAt, $options, $samePlace, $unchanged) {
-            // The user row before the file row: the order every writer keeps.
-            QuotaGuard::lock((int) $existing->user_id);
+            // The user row before the file row: the order every writer
+            // keeps. Unchanged content adds no bytes: no quota lock.
+            if (! $unchanged) {
+                QuotaGuard::lock((int) $existing->user_id);
+            }
 
             /** @var File|null $row */
             $row = File::query()->whereKey($existing->getKey())->lockForUpdate()->first();

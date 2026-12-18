@@ -48,7 +48,8 @@ The script is `install/install.sh`. It:
    manifest; a second run resumes) and the ML image;
    starts PostgreSQL, migrates, takes a first backup, starts the ML
    service, the app, the worker and the scheduler, waits until it answers;
-7. prints the link that creates the account: `/setup?token=...`.
+7. prints the link that creates the first account (an admin):
+   `/setup?token=...`.
 
 Nothing is overwritten: run again on an installed folder (it has a
 `.installed` marker), it only refreshes the `tidebox` helper (so an older
@@ -62,7 +63,7 @@ when the same command runs again. It never asks for a password except `sudo`'s.
 While no account exists, the sign-in page leads to `/setup`. Only the
 link with the setup code (`TIDEBOX_SETUP_TOKEN` in `.env`) shows the form:
 the code is checked once, kept in the session and dropped from the
-address. Once the account exists, `/setup` is gone. Lost the link?
+address. Once the first account exists, `/setup` is gone. Lost the link?
 `./tidebox link` in the install folder prints it again.
 
 The first run is a wizard of five steps:
@@ -82,10 +83,11 @@ files page shows a **First steps** notice (upload files, connect the phone,
 connect a computer, protect the sign-in) that ticks each one when done and
 goes away when all are done or it is closed.
 
-Choices of the wizard that concern the whole server are stored in the
-database (`server_settings`) and override the `.env` values
-(`TIDEBOX_MEDIA_TIMEZONE`, `TIDEBOX_TRASH_RETENTION_DAYS`,
-`TIDEBOX_VERSIONS_KEEP`); a setting never chosen keeps its `.env` value.
+Choices of the wizard that concern the whole server (an admin's wizard
+only: members skip them) are stored in the database (`server_settings`)
+and override the `.env` values (`TIDEBOX_MEDIA_TIMEZONE`,
+`TIDEBOX_TRASH_RETENTION_DAYS`, `TIDEBOX_VERSIONS_KEEP`); a setting never
+chosen keeps its `.env` value.
 
 ## Managing it
 
@@ -98,13 +100,21 @@ In the install folder:
 | `./tidebox stop` / `start` | stop, start (also after editing `.env`) |
 | `./tidebox update [X.Y.Z]` | move release-tagged images to the newest release (read from `https://tidebox.dev/install/latest`) or to the one given, pull, back up the database, migrate, restart; images with another tag are only pulled again |
 | `./tidebox backup` | dump the database now |
-| `./tidebox import <folder> [options]` | bring a folder of this server into your files (`docs/import.md`) |
+| `./tidebox import <folder> [options]` | bring a folder of this server into an account's files (`docs/import.md`; with several accounts add `--user=<e-mail>`) |
 | `./tidebox ml on` / `off` | smart search: download the model, switch the ML service on and start it; or switch it off (the model stays) |
 | `./tidebox link` | the setup link (or the address once set up) |
 
 Data: `<data>/storage` (files, thumbnails, backups in `storage/backups`) and
 `<data>/postgres`. Other names for the server (a domain, a Tailscale name)
 go in `TIDEBOX_TRUSTED_HOSTS` in `.env`.
+
+## More people
+
+The first account is an admin. Under Settings > Users it invites other
+people with a one-time link (the server sends no e-mail), sets their
+storage quota, and makes password reset links. Accounts, roles, quotas,
+disabling, deleting, sharing between accounts and recovery from the shell:
+[users.md](users.md).
 
 ## Backups
 

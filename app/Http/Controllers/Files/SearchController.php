@@ -4,18 +4,23 @@ namespace App\Http\Controllers\Files;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\FileData;
+use App\Models\File;
+use App\Models\User;
 use App\Services\FileSearch;
+use App\Services\Sharing\FileAccess;
 use App\Support\FilePaths;
 use App\Support\ListingExtras;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use Inertia\Response;
 use Inertia\Support\Header;
 
 /**
- * Search over everything the user owns that is not in the trash.
+ * Search over everything the user owns that is not in the trash, and,
+ * when words are typed, over the folders other accounts shared with them.
  *
  * GET /search takes:
  *   q        words that must all appear in the name (case- and, on
@@ -48,6 +53,15 @@ class SearchController extends Controller
 
     public function __construct(private FileSearch $search) {}
 
+    /**
+     * Resolved per call: the service keeps what it read for one request,
+     * and a controller instance can outlive a request.
+     */
+    private function access(): FileAccess
+    {
+        return app(FileAccess::class);
+    }
+
     public function index(Request $request): Response|RedirectResponse
     {
         [$params, $invalid] = $this->search->readParams($request->query());
@@ -77,14 +91,22 @@ class SearchController extends Controller
         $sort = $params['sort'] ?? 'name';
         $page = $params['page'];
 
-        $rows = $this->search->query((int) Auth::id(), $params, $sort)
+        /** @var User $user */
+        $user = Auth::user();
+
+        // Words find items in the folders other accounts shared with the
+        // user too; the plain lists (Recent, filters, starred) stay the
+        // user's own.
+        $withShared = $params['q'] !== '' && ! $params['starred'];
+
+        $rows = $this->search->query((int) $user->id, $params, $sort, withShared: $withShared)
             ->offset(($page - 1) * self::PER_PAGE)
             ->limit(self::PER_PAGE + 1)
             ->get();
 
         $hasMore = $rows->count() > self::PER_PAGE;
-        $rows = ListingExtras::for(FilePaths::for($rows->take(self::PER_PAGE)->values()));
-        $items = FileData::collection($rows);
+        $rows = $this->withLocations($user, $rows->take(self::PER_PAGE)->values());
+        $items = FileData::collection(ListingExtras::for($rows));
 
         return Inertia::render('files/Index', [
             'folder' => null,
@@ -110,6 +132,37 @@ class SearchController extends Controller
             'view' => 'search',
             'query' => $params['q'],
         ]);
+    }
+
+    /**
+     * Where each item is. The user's own: the full path. Items shared with
+     * the user: annotated by FileAccess (what they may do, whose it is),
+     * the path from the topmost folder shared with them, never the owner's
+     * folders above it nor the owner's public links.
+     *
+     * @param  Collection<int, File>  $rows
+     * @return Collection<int, File>
+     */
+    private function withLocations(User $user, Collection $rows): Collection
+    {
+        $rows = $this->access()->annotate($user, $rows);
+        $own = $rows->filter(fn (File $file) => (int) $file->user_id === (int) $user->id)->values();
+
+        FilePaths::for($own);
+
+        foreach ($rows as $file) {
+            if ((int) $file->user_id === (int) $user->id) {
+                continue;
+            }
+
+            $file->setAttribute('shares_count', 0);
+            $file->setAttribute('parent_path', implode(FilePaths::SEPARATOR, array_column(
+                $this->access()->pathFromRoot($user, $file),
+                'name',
+            )));
+        }
+
+        return $rows;
     }
 
     /**

@@ -37,6 +37,10 @@ const glyph = computed(() => {
         return 'home';
     }
 
+    if (tree.isRoot(props.node)) {
+        return 'folder_shared';
+    }
+
     return props.node.expanded && !disabled.value ? 'folder_open' : 'folder';
 });
 

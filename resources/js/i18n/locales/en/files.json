@@ -101,5 +101,7 @@
             "inventory_2": "Archive"
         },
         "automatic": "Colour and icon picked from the name"
-    }
+    },
+    "sharedPeopleBadge": "Shared with people",
+    "trashedToOwnerToast": "Moved to the owner's trash | {n} items moved to the owner's trash"
 }

@@ -2,7 +2,9 @@
 
 Tidebox keeps your files and photos on a computer of yours, at home or on a
 server you rent. You use it from the browser, from the Android app and as a
-network drive (WebDAV). It is made for one person: the owner of the server.
+network drive (WebDAV). It is made for one person, a family or a small
+team: whoever installs it is the admin and invites the others, each with
+their own files and an optional storage quota.
 
 - Files: folders, drag and drop uploads that resume after a lost
   connection, previews of photos, videos, PDFs and documents, versions,
@@ -10,7 +12,8 @@ network drive (WebDAV). It is made for one person: the owner of the server.
 - Photos: timeline, map, places, albums, automatic albums. Optional smart
   search finds photos by what they show and by the text in them; it runs
   on your server.
-- Sharing: links with password, expiry and upload permission.
+- Sharing: with the other people on the server (view or edit), and links
+  with password, expiry and upload permission.
 
 Website and guides: https://tidebox.dev
 
@@ -26,14 +29,15 @@ To check the script before running it, download the installer of a
 version and compare it with the `SHA256SUMS` attached to the same release:
 
 ```sh
-curl -fsSL -o install.sh https://tidebox.dev/install/0.3.0.sh
-curl -fsSL https://github.com/tidebox/tidebox/releases/download/v0.3.0/SHA256SUMS | sha256sum -c --ignore-missing
+curl -fsSL -o install.sh https://tidebox.dev/install/0.4.1.sh
+curl -fsSL https://github.com/tidebox/tidebox/releases/download/v0.4.1/SHA256SUMS | sha256sum -c --ignore-missing
 sh install.sh
 ```
 
 The installer asks where to keep your files and which port to use, starts
 Tidebox with Docker Compose and prints the link that creates your account.
-The guide: https://tidebox.dev/docs/install/
+The guide: https://tidebox.dev/docs/install/. Accounts, invites, quotas and
+sharing between accounts: `docs/users.md`.
 
 ## Source
 

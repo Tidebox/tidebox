@@ -45,7 +45,7 @@ import {
     formatDateTime,
     formatRelative,
 } from '@/composables/useFormat';
-import { fileIcon, iconColor } from '@/lib/files';
+import { canDo, fileIcon, iconColor, isOwn } from '@/lib/files';
 import { cn } from '@/lib/utils';
 
 /**
@@ -114,6 +114,11 @@ const item = computed(
         null,
 );
 const isTop = computed(() => ui.top.value?.name === NAME);
+
+// In a folder someone shared: restoring takes "Can edit", deleting versions
+// is the owner's (their storage, their history).
+const mayRestore = computed(() => !item.value || canDo(item.value, 'edit'));
+const mayDelete = computed(() => !item.value || isOwn(item.value));
 
 // ── Loading ─────────────────────────────────────────────────────────────────
 const data = shallowRef<VersionsData | null>(null);
@@ -700,6 +705,7 @@ onUnmounted(() => {
                                     </p>
                                 </div>
                                 <Button
+                                    v-if="mayRestore"
                                     variant="tonal"
                                     size="sm"
                                     :title="t('versions.restore')"
@@ -752,8 +758,11 @@ onUnmounted(() => {
                                                 {{ t('versions.download') }}
                                             </a>
                                         </DropdownMenuItem>
-                                        <DropdownMenuSeparator />
+                                        <DropdownMenuSeparator
+                                            v-if="mayDelete"
+                                        />
                                         <DropdownMenuItem
+                                            v-if="mayDelete"
                                             variant="destructive"
                                             :disabled="busy !== null"
                                             data-action="delete-version"
@@ -847,13 +856,19 @@ onUnmounted(() => {
                         <div
                             class="-mx-3 mt-1 flex flex-wrap items-center justify-between gap-1"
                         >
-                            <Button variant="text" size="sm" as-child>
+                            <Button
+                                v-if="mayDelete"
+                                variant="text"
+                                size="sm"
+                                as-child
+                            >
                                 <Link :href="storageSettings.url()">
                                     <Icon name="settings" :size="16" />
                                     {{ t('versions.manageAll') }}
                                 </Link>
                             </Button>
                             <Button
+                                v-if="mayDelete"
                                 variant="text"
                                 size="sm"
                                 class="text-error"

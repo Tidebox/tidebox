@@ -18,8 +18,8 @@ import { chipClass } from '@/components/ui/select/styles';
 import { formatDate, formatDateTime } from '@/composables/useFormat';
 import { useSelection } from '@/composables/useSelection';
 import { fileIcon, folderUrl, iconColor } from '@/lib/files';
-import { copyText } from '@/lib/shares';
-import type { ShareFile, ShareLink } from '@/lib/shares';
+import { copyText, personInitial } from '@/lib/shares';
+import type { PersonGrant, ShareFile, ShareLink } from '@/lib/shares';
 
 /**
  * Every public link of the owner, newest first, in two groups: the links
@@ -29,15 +29,25 @@ import type { ShareFile, ShareLink } from '@/lib/shares';
  * "Copy link" is at hand, the rest (edit, show in Files, open, revoke) in
  * its menu. An expired link offers "Renew", which opens the same dialog as
  * Share in Files. Links can be selected (click the icon) and revoked in
- * bulk.
+ * bulk. Below, the items shared with people of this server, each with
+ * its people; "Manage" opens the People tab of the same dialog.
  */
 type ShareRow = ShareLink & { file: ShareFile };
 
-const props = defineProps<{
-    shares: ShareRow[];
-    truncated: boolean;
-    counts: { total: number; active: number };
-}>();
+interface PeopleRow {
+    file: ShareFile;
+    grants: PersonGrant[];
+}
+
+const props = withDefaults(
+    defineProps<{
+        shares: ShareRow[];
+        truncated: boolean;
+        counts: { total: number; active: number };
+        people?: PeopleRow[];
+    }>(),
+    { people: () => [] },
+);
 
 const { t } = useI18n();
 
@@ -141,7 +151,7 @@ function onSelectClick(share: ShareRow, event: MouseEvent) {
 }
 
 function refresh() {
-    router.reload({ only: ['shares', 'truncated', 'counts'] });
+    router.reload({ only: ['shares', 'truncated', 'counts', 'people'] });
 }
 
 // ── Copy ────────────────────────────────────────────────────────────────────
@@ -154,10 +164,41 @@ async function copyLink(share: ShareRow) {
 }
 
 // ── Edit ────────────────────────────────────────────────────────────────────
-const editing = ref<{ file: ShareFile; focusShareId: string } | null>(null);
+const editing = ref<{
+    file: ShareFile;
+    focusShareId: string;
+    tab?: 'link' | 'people';
+} | null>(null);
 
 function edit(share: ShareRow) {
     editing.value = { file: share.file, focusShareId: share.id };
+}
+
+function managePeople(row: PeopleRow) {
+    editing.value = {
+        file: row.file,
+        focusShareId: '',
+        tab: 'people',
+    };
+}
+
+function peopleSummary(row: PeopleRow): string {
+    const names = row.grants.map(
+        (grant) =>
+            `${grant.user.name} (${t(`sharing.people.permissions.${grant.permission}`)})`,
+    );
+
+    return names.join(', ');
+}
+
+function peopleLocation(row: PeopleRow): string {
+    if (row.file.is_trashed) {
+        return '/trash';
+    }
+
+    return row.file.type === 'folder'
+        ? folderUrl(row.file.id)
+        : folderUrl(row.file.parent_id);
 }
 
 // ── Revoke ──────────────────────────────────────────────────────────────────
@@ -658,13 +699,131 @@ onUnmounted(() => document.removeEventListener('keydown', onKeydown));
                 </li>
             </ul>
         </section>
+
+        <!-- Shared with people of this server -->
+        <section
+            v-if="people.length"
+            class="mb-6 grid gap-2"
+            data-group="people"
+        >
+            <h2 class="px-4 type-title-small text-primary">
+                {{ t('sharing.people.pageTitle') }} · {{ people.length }}
+            </h2>
+            <ul
+                class="overflow-hidden rounded-3xl bg-surface-container-low [&>li+li]:border-t [&>li+li]:border-outline-variant/60"
+            >
+                <li
+                    v-for="row in people"
+                    :key="row.file.id"
+                    class="flex items-center gap-3 px-3 py-3 transition-colors hover:bg-surface-container sm:gap-4 sm:px-4"
+                    :data-people-file="row.file.id"
+                >
+                    <span
+                        class="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-surface-container-highest"
+                    >
+                        <Icon
+                            :name="fileIcon(iconSource(row.file))"
+                            :size="22"
+                            :class="
+                                row.file.is_trashed
+                                    ? 'text-on-surface-variant'
+                                    : iconColor(iconSource(row.file))
+                            "
+                        />
+                    </span>
+                    <div class="min-w-0 flex-1">
+                        <p
+                            class="truncate type-title-small"
+                            :class="
+                                row.file.is_trashed
+                                    ? 'text-on-surface-variant'
+                                    : 'text-on-surface'
+                            "
+                            :title="row.file.name"
+                        >
+                            {{ row.file.name }}
+                        </p>
+                        <p
+                            class="flex min-w-0 items-center gap-2 type-body-small text-on-surface-variant"
+                        >
+                            <span
+                                class="flex shrink-0 -space-x-1.5"
+                                aria-hidden="true"
+                            >
+                                <span
+                                    v-for="grant in row.grants.slice(0, 3)"
+                                    :key="grant.id"
+                                    class="flex size-5 items-center justify-center rounded-full bg-primary-container text-[10px] font-semibold text-on-primary-container ring-2 ring-surface-container-low"
+                                    >{{
+                                        personInitial(
+                                            grant.user.name,
+                                            grant.user.email,
+                                        )
+                                    }}</span
+                                >
+                            </span>
+                            <span class="truncate" :title="peopleSummary(row)">
+                                {{
+                                    row.file.is_trashed
+                                        ? t('sharing.inTrash')
+                                        : peopleSummary(row)
+                                }}
+                            </span>
+                        </p>
+                    </div>
+                    <Button
+                        v-if="!row.file.is_trashed"
+                        variant="tonal"
+                        size="sm"
+                        class="shrink-0"
+                        data-action="manage-people"
+                        @click="managePeople(row)"
+                    >
+                        <Icon name="group" :size="18" />
+                        <span class="hidden sm:inline">{{
+                            t('sharing.people.manage')
+                        }}</span>
+                    </Button>
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        class="shrink-0"
+                        as-child
+                    >
+                        <Link
+                            :href="peopleLocation(row)"
+                            :title="
+                                row.file.is_trashed
+                                    ? t('sharing.openTrash')
+                                    : t('sharing.openLocation')
+                            "
+                            :aria-label="
+                                row.file.is_trashed
+                                    ? t('sharing.openTrash')
+                                    : t('sharing.openLocation')
+                            "
+                        >
+                            <Icon
+                                :name="
+                                    row.file.is_trashed
+                                        ? 'delete'
+                                        : 'folder_open'
+                                "
+                                :size="20"
+                            />
+                        </Link>
+                    </Button>
+                </li>
+            </ul>
+        </section>
     </div>
 
     <Teleport to="body">
         <ShareDialog
             v-if="editing"
-            :key="editing.focusShareId"
+            :key="`${editing.tab ?? 'link'}-${editing.focusShareId}`"
             :file="editing.file"
+            :initial-tab="editing.tab ?? 'link'"
             :focus-share-id="editing.focusShareId"
             @close="editing = null"
             @changed="refresh"

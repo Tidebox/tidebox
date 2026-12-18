@@ -7,11 +7,11 @@ use App\Services\StorageUsage;
 
 /**
  * Settings > Storage > Space for Tidebox: how much of the server's disk
- * Tidebox may use (tidebox.storage_quota, saved by ServerSettings over the
- * TIDEBOX_STORAGE_QUOTA env value). The owner chooses it, in whole GiB:
- * never below what is already stored, never so high that the disk would
- * have less than MARGIN free (owner decision 2026-12-18: Tidebox never
- * gets the whole disk).
+ * Tidebox may use, every account together (tidebox.storage_quota, saved by
+ * ServerSettings over the TIDEBOX_STORAGE_QUOTA env value). An admin
+ * chooses it, in whole GiB: never below what all accounts already store,
+ * never so high that the disk would have less than MARGIN free (owner
+ * decision 2026-12-18: Tidebox never gets the whole disk).
  */
 final class StorageAllocation
 {
@@ -23,10 +23,11 @@ final class StorageAllocation
     /**
      * @return array{quota: int, used: int, diskTotal: int|null, diskFree: int|null, margin: int, min: int, max: int|null}
      */
-    public static function for(int $userId): array
+    public static function current(): array
     {
         $usage = app(StorageUsage::class);
-        $used = File::storageUsed($userId);
+        // Every account counts: the allocation is shared (QuotaGuard).
+        $used = File::totalStorageUsed();
         $free = $usage->diskFreeBytes();
         $min = max(1, (int) ceil($used / self::GIB)) * self::GIB;
 

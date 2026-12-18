@@ -5,6 +5,8 @@ namespace App\Services;
 use App\Http\Resources\FileData;
 use App\Models\File;
 use App\Models\Share;
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -16,10 +18,19 @@ class PublicShareAccess
 {
     public function __construct(private FileTree $tree) {}
 
-    /** The share behind a token, or a 404. */
+    /**
+     * The share behind a token, or a 404. Links of an account an admin
+     * disabled are a 404 too, until it is enabled again.
+     */
     public function find(string $token): Share
     {
-        return Share::with('file')->where('token', $token)->firstOrFail();
+        return Share::with('file')
+            ->where('token', $token)
+            ->whereHas('file', fn (Builder $query) => $query->whereIn(
+                'user_id',
+                User::query()->select('id')->whereNull('disabled_at'),
+            ))
+            ->firstOrFail();
     }
 
     /** Capability: see the shared content inline (raw, thumbnails). */

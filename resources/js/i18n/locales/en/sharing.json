@@ -102,5 +102,35 @@
     "copy": "Copy",
     "closeEditor": "Close editor",
     "permissionQuestion": "People with the link can",
-    "passwordProtect": "Protect with a password"
+    "passwordProtect": "Protect with a password",
+    "tabs": {
+        "link": "Link",
+        "people": "People"
+    },
+    "people": {
+        "hint": "Share with people who have an account on this server. They find it under “Shared with me”.",
+        "searchPlaceholder": "Search people",
+        "permissions": {
+            "view": "Can view",
+            "edit": "Can edit"
+        },
+        "noMatches": "No account matches.",
+        "noOthers": "There are no other accounts on this server.",
+        "inTrashNotice": "This item is in the trash: the people below cannot open it until you restore it.",
+        "withAccess": "No one has access | One person has access | {n} people have access",
+        "none": "Only you can see this item.",
+        "inactive": "Account disabled",
+        "remove": "Remove access",
+        "removeTitle": "Remove access?",
+        "removeMessage": "{name} will no longer see “{item}”.",
+        "editHint": "Can view: open, download and copy. Can edit: also add, rename, move and delete inside; deleted items go to your trash and uploads count against your storage.",
+        "added": "Shared with {name}",
+        "changed": "Access changed",
+        "removed": "{name} no longer has access",
+        "loadFailed": "Could not load the people of this item.",
+        "pageTitle": "Shared with people",
+        "manage": "Manage",
+        "alreadyAll": "You've already shared with everyone on this server.",
+        "alreadyMatching": "Everyone who matches already has access."
+    }
 }

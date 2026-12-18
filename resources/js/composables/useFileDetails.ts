@@ -14,8 +14,8 @@ import {
     summary as summaryAction,
 } from '@/actions/App/Http/Controllers/FileDetailsController';
 import type { FileUi } from '@/composables/useFileUi';
-import type { FileItem } from '@/lib/files';
-import type { SharePermission } from '@/lib/shares';
+import type { FileItem, GrantPermission, ItemCapabilities } from '@/lib/files';
+import type { PersonGrant, SharePermission } from '@/lib/shares';
 
 /**
  * Data of the details side panel (files/panels/details.vue), read from
@@ -80,6 +80,14 @@ export interface FileDetails {
     path: { id: string; name: string }[];
     shares: DetailsShare[];
     shares_count: number;
+    /** Own items: the people of this server it is shared with. */
+    people?: PersonGrant[];
+    /** Items someone else shared with the user; null on their own. */
+    shared?: {
+        owner_name: string;
+        permission: GrantPermission;
+        can: ItemCapabilities | null;
+    } | null;
     /** File only: the newest versions. */
     versions: DetailsVersion[] | null;
     versions_count: number | null;

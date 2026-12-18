@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Models\File;
+use App\Models\User;
 use App\Services\Avatars;
 use App\Services\BackupService;
 use App\Services\FirstSteps;
@@ -13,6 +14,7 @@ use App\Services\StorageUsage;
 use App\Support\Appearance;
 use App\Support\Locale;
 use App\Support\Palette;
+use App\Support\QuotaGuard;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 use Throwable;
@@ -23,14 +25,16 @@ use Throwable;
  *  name         application name
  *  locale       'en' | 'it'                       (App\Support\Locale)
  *  appearance   'light' | 'dark' | 'system'
- *  auth         {user, avatar}
+ *  auth         {user, avatar}                   user.is_admin: runs the installation
  *  features     {registration, passwordReset}     runtime switches
  *  storage      LAZY {used, formatted, quota, quota_formatted, percent,
  *               free, free_formatted}             not computed on partial
- *                                                 reloads that leave it out
+ *                                                 reloads that leave it out;
+ *                                                 quota = the account's effective
+ *                                                 limit (QuotaGuard::limit)
  *  filePrefs    {view, sort, dir}                 cookies files_view, files_sort
- *  canManageBackups  LAZY boolean                 the owner (first account)
- *  backupAlert  LAZY null | 'failed' | 'stale'    owner only, cached 5 min
+ *  canManageBackups  LAZY boolean                 an admin (Gate "admin")
+ *  backupAlert  LAZY null | 'failed' | 'stale'    admins only, cached 5 min
  *                                                 (BackupService::cachedAlert)
  *  peopleTab    LAZY boolean                     Photos shows the People tab: the
  *                                                 owner switched the ML task "faces"
@@ -88,8 +92,8 @@ class HandleInertiaRequests extends Middleware
             'auth' => ['user' => $user, 'avatar' => app(Avatars::class)->payload($user)],
             // A closure: Inertia only calls it when the prop is part of the
             // response, so a partial reload (only: ['items']) runs no SUM.
-            'storage' => fn (): array => $this->storage($user?->id),
-            // Backups are the owner's business: a dump holds every account.
+            'storage' => fn (): array => $this->storage($user),
+            // Backups are the admins' business: a dump holds every account.
             'canManageBackups' => fn (): bool => BackupService::canManage($user),
             'backupAlert' => fn (): ?string => BackupService::canManage($user)
                 ? app(BackupService::class)->cachedAlert()
@@ -220,11 +224,11 @@ class HandleInertiaRequests extends Middleware
     /**
      * @return array{used: int, formatted: string, quota: int, quota_formatted: ?string, percent: float|int, free: ?int, free_formatted: ?string}
      */
-    private function storage(?int $userId): array
+    private function storage(?User $user): array
     {
         // Visitors (public share pages, sign-in) learn nothing about the
         // server's disks.
-        if ($userId === null) {
+        if ($user === null) {
             return [
                 'used' => 0,
                 'formatted' => $this->formatBytes(0),
@@ -236,9 +240,12 @@ class HandleInertiaRequests extends Middleware
             ];
         }
 
+        $userId = (int) $user->id;
         $used = File::storageUsed($userId);
-        $quota = max(0, (int) config('tidebox.storage_quota'));
-        $free = $this->freeBytes($used, $quota);
+        // The effective limit: the personal quota or what the server
+        // allocation leaves this account, whichever is smaller (0 = none).
+        $quota = QuotaGuard::limit($userId);
+        $free = $this->freeBytes($used, $quota, $user->isAdmin());
 
         return [
             'used' => $used,
@@ -255,9 +262,10 @@ class HandleInertiaRequests extends Middleware
      * Bytes the user can still store: what is left of the quota, capped by
      * what is really free on the disk that holds the blobs (minus the
      * reserve the server keeps, tidebox.min_free_disk_bytes). Null when
-     * neither is known (no quota and a remote disk).
+     * neither is known (no quota and a remote disk) and, without a limit,
+     * for a member: the server's raw free space is an admin's business.
      */
-    private function freeBytes(int $used, int $quota): ?int
+    private function freeBytes(int $used, int $quota, bool $admin): ?int
     {
         $disk = $this->diskFreeBytes();
 
@@ -266,6 +274,10 @@ class HandleInertiaRequests extends Middleware
             $disk = max(0, $disk - $reserve);
         }
         $left = $quota > 0 ? max(0, $quota - $used) : null;
+
+        if ($left === null && ! $admin) {
+            return null;
+        }
 
         return match (true) {
             $left !== null && $disk !== null => min($left, $disk),

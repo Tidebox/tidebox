@@ -36,7 +36,37 @@ class User extends Authenticatable implements PasskeyUser
             'palette' => 'array',
             'onboarded_at' => 'datetime',
             'first_steps_dismissed_at' => 'datetime',
+            'is_admin' => 'boolean',
+            'storage_quota' => 'integer',
+            'disabled_at' => 'datetime',
+            'deleting_at' => 'datetime',
         ];
+    }
+
+    /**
+     * Whether the account runs the installation (Gate "admin"): storage
+     * allocation, backups, server-wide settings. Set by /setup and
+     * tidebox:user, never by the account itself.
+     */
+    public function isAdmin(): bool
+    {
+        return (bool) $this->is_admin;
+    }
+
+    /**
+     * Whether an admin disabled the account (Settings > Users): it cannot
+     * sign in, and its sessions, device tokens, app passwords and public
+     * links stop working until it is enabled again.
+     */
+    public function isDisabled(): bool
+    {
+        return $this->disabled_at !== null;
+    }
+
+    /** Whether the account's queued deletion is running. */
+    public function isBeingDeleted(): bool
+    {
+        return $this->deleting_at !== null;
     }
 
     public function files(): HasMany

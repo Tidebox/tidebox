@@ -1,6 +1,6 @@
 import { router } from '@inertiajs/vue3';
 import type { FileActionDef } from '@/files/registry';
-import { fileExtension } from '@/lib/files';
+import { fileExtension, isOwn } from '@/lib/files';
 import type { FileItem } from '@/lib/files';
 
 /**
@@ -132,7 +132,7 @@ const actions: FileActionDef[] = [
         group: 'info',
         order: 80,
         placement: 'item',
-        visible: ({ item }) => canHaveThumbnail(item),
+        visible: ({ item }) => isOwn(item) && canHaveThumbnail(item),
         run: ({ item }) => regenerate([item]),
     },
     {
@@ -142,7 +142,8 @@ const actions: FileActionDef[] = [
         group: 'info',
         order: 80,
         placement: 'bulk',
-        visible: ({ items }) => items.some(canHaveThumbnail),
+        visible: ({ items }) =>
+            items.every(isOwn) && items.some(canHaveThumbnail),
         run: ({ items }) => regenerate(items),
     },
 ];

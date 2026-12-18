@@ -11,6 +11,7 @@ import {
     transferErrorText,
 } from '@/composables/useFileTransfer';
 import { i18n } from '@/i18n';
+import { canDo } from '@/lib/files';
 import type { Breadcrumb, FileItem } from '@/lib/files';
 
 /**
@@ -188,6 +189,12 @@ export function useFileDrag(files: FileContext): void {
         }
 
         if (target.id !== null && drag.ids.includes(target.id)) {
+            return false;
+        }
+
+        // In a folder someone shared, items move only within it: never to
+        // "Shared with me" or the user's own files.
+        if (files.folder.value?.can && target.id === null) {
             return false;
         }
 
@@ -425,7 +432,11 @@ export function useFileDrag(files: FileContext): void {
 
     const unregister = files.registerDrag({
         itemProps(item) {
-            if (!files.isFilesView.value || !finePointer.value) {
+            if (
+                !files.isFilesView.value ||
+                !finePointer.value ||
+                !canDo(item, 'move')
+            ) {
                 return {};
             }
 

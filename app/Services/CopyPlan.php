@@ -14,7 +14,15 @@ namespace App\Services;
  */
 final class CopyPlan
 {
+    /** Owner of the destination: the copies are theirs, so is the quota. */
     public int $userId = 0;
+
+    /**
+     * Owner of the sources. The same account, except when a copy crosses
+     * a folder shared between accounts (into one's own files, or into a
+     * folder shared for editing).
+     */
+    public int $sourceUserId = 0;
 
     /** Policy for files that clash inside merged folders. */
     public string $onFileConflict = TreeMover::KEEP_BOTH;

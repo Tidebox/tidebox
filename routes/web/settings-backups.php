@@ -7,11 +7,12 @@ use Illuminate\Support\Facades\Route;
 
 /*
 | Settings > Backups: database dumps, the state of the dump, the
-| off-machine copy and the integrity check. Only the owner of the
-| installation gets here (checked in the controller). Downloading a dump
-| (the whole database) asks for a recent password confirmation.
+| off-machine copy and the integrity check. Only admins of the
+| installation get here (Gate "admin", checked again in the controller):
+| a dump holds every account. Downloading a dump (the whole database)
+| asks for a recent password confirmation.
 */
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth', 'verified', 'can:admin'])->group(function () {
     Route::get('settings/backups', [BackupsController::class, 'index'])
         ->name('backups.index');
 

@@ -17,6 +17,7 @@
     "saveError": "Couldn't save. Try again.",
     "setup": {
         "title": "How to turn it on",
+        "adminOnly": "The ML service is not set up on this server yet. An administrator of Tidebox can set it up.",
         "step1": "Install the service, in the ml/ folder of Tidebox:",
         "step2": "Prepare the model, once (about 2 GB to download, a few minutes):",
         "step3": "Make a secret token and write it, with the address, into Tidebox's .env:",

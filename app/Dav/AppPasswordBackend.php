@@ -116,6 +116,13 @@ class AppPasswordBackend extends AbstractBasic
             return false;
         }
 
+        // An admin disabled the account: refused while it stays disabled.
+        // Not counted as a failure, so a client that keeps syncing does not
+        // lock out the other accounts behind the same address.
+        if ($user->isDisabled()) {
+            return false;
+        }
+
         $this->user = $user;
         $this->appPassword = $appPassword;
 

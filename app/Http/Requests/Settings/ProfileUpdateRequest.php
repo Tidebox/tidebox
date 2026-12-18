@@ -10,6 +10,14 @@ class ProfileUpdateRequest extends FormRequest
 {
     use ProfileValidationRules;
 
+    /** The address is stored lowercase: "Ann@Example.com" is ann@example.com. */
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->input('email'))) {
+            $this->merge(['email' => self::normalEmail($this->input('email'))]);
+        }
+    }
+
     /**
      * Get the validation rules that apply to the request.
      *

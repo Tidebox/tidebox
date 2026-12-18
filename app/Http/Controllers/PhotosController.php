@@ -192,7 +192,8 @@ class PhotosController extends Controller
             abort(404);
         }
 
-        $this->authorize('view', $folder);
+        // The owner's gallery only: shared folders stay out of Photos.
+        $this->authorize('own', $folder);
 
         if (! $folder->isFolder() || $folder->is_trashed) {
             abort(404);

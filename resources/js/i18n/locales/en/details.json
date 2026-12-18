@@ -92,6 +92,12 @@
     },
     "views": {
         "starred": "Starred",
-        "search": "Search results"
+        "search": "Search results",
+        "shared": "Shared with me"
+    },
+    "people": {
+        "title": "People",
+        "none": "Not shared with anyone on this server.",
+        "manage": "Share with people"
     }
 }

@@ -1,0 +1,20 @@
+{
+    "title": "Shared with me",
+    "ownedBy": "Shared by {name}",
+    "leave": "Remove from my list",
+    "left": "Removed from your list | {n} items removed from your list",
+    "leaveFailed": "Could not remove it from your list. Try again.",
+    "emptyTitle": "Nothing shared with you yet",
+    "emptyHint": "When someone on this server shares a file or folder with you, it appears here.",
+    "emptyFolderHint": "This folder is empty. You can view it but not add to it.",
+    "bannerTitle": "{name} shared this folder with you",
+    "bannerEditHint": "What you add counts against the storage of {name}, and what you delete goes to their trash.",
+    "bannerViewHint": "You can open, download and copy what is here into your own files.",
+    "detailsTitle": "Shared with you",
+    "permissions": {
+        "view": "You can view",
+        "edit": "You can edit"
+    },
+    "newHintList": "Open a folder shared with you with “Can edit” to add files to it.",
+    "newHintViewOnly": "You can only view this folder: nothing can be added to it."
+}

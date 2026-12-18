@@ -24,7 +24,8 @@ import { fileIcon, folderUrl, iconColor } from '@/lib/files';
 /**
  * Settings > Storage: where the space goes (current files, previous
  * versions, trash), the files with the largest version history, the
- * retention policy, and Delete all versions.
+ * retention policy, Delete all versions and, for admins, the space given
+ * to Tidebox on the server's disk.
  */
 interface Bucket {
     bytes: number;
@@ -56,8 +57,10 @@ const props = defineProps<{
         versionsKeep: number;
         versionsMinInterval: number;
         trashRetentionDays: number;
+        /** This account's effective limit (0: none). */
         quota: number;
     };
+    /** The server's disk and the space given to Tidebox (every account): admins only. */
     allocation: {
         quota: number;
         used: number;
@@ -66,7 +69,7 @@ const props = defineProps<{
         margin: number;
         min: number;
         max: number | null;
-    };
+    } | null;
 }>();
 
 const { t } = useI18n();
@@ -297,9 +300,9 @@ function deleteAllVersions(): void {
 // How much of the server's disk Tidebox may use, in whole GB: at least what
 // is stored, at most what leaves the margin free on the disk.
 const GIB = 1024 ** 3;
-const minGb = computed(() => Math.round(props.allocation.min / GIB));
+const minGb = computed(() => Math.round((props.allocation?.min ?? 0) / GIB));
 const maxGb = computed(() =>
-    props.allocation.max === null
+    props.allocation?.max == null
         ? null
         : Math.round(props.allocation.max / GIB),
 );
@@ -312,7 +315,7 @@ const clampGb = (value: number): number => {
     );
 };
 const savedGb = computed(() =>
-    props.allocation.quota > 0
+    props.allocation && props.allocation.quota > 0
         ? Math.round(props.allocation.quota / GIB)
         : null,
 );
@@ -328,14 +331,15 @@ const quotaPresets = computed(() =>
 
 /** The disk bar: other data, Tidebox's files, the rest of its allocation. */
 const diskBar = computed(() => {
-    const total = props.allocation.diskTotal ?? 0;
+    const allocation = props.allocation;
+    const total = allocation?.diskTotal ?? 0;
 
-    if (total <= 0) {
+    if (!allocation || total <= 0) {
         return null;
     }
 
-    const used = props.allocation.used;
-    const free = props.allocation.diskFree ?? 0;
+    const used = allocation.used;
+    const free = allocation.diskFree ?? 0;
     const other = Math.max(0, total - free - used);
     const rest = Math.min(free, Math.max(0, chosenGb.value * GIB - used));
     const pct = (bytes: number) => (bytes / total) * 100;
@@ -501,7 +505,7 @@ function saveQuota(): void {
 
     <!-- Space for Tidebox: how much of the server's disk it may use -->
     <SettingsSection
-        v-if="diskBar"
+        v-if="allocation && diskBar"
         :title="t('storageSettings.allocation.title')"
         :description="t('storageSettings.allocation.description')"
         padded

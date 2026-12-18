@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\V1\PhotoCleanupController;
 use App\Http\Controllers\Api\V1\PhotoIntelController;
 use App\Http\Controllers\Api\V1\PhotosController;
 use App\Http\Controllers\Api\V1\SearchController;
+use App\Http\Controllers\Api\V1\SharedController;
 use App\Http\Controllers\Api\V1\SharesController;
 use App\Http\Controllers\Api\V1\StorageController;
 use App\Http\Controllers\Api\V1\TrashController;
@@ -130,6 +131,9 @@ Route::middleware([AuthenticateDevice::class, 'throttle:device-api'])->group(fun
 
     Route::get('copy-jobs', [TreeController::class, 'jobs'])->name('copy-jobs');
     Route::delete('copy-jobs/{job}', [TreeController::class, 'dismissJob'])->whereUuid('job')->name('copy-jobs.dismiss');
+
+    // People sharing: what other accounts of the server shared with the user.
+    Route::get('shared', [SharedController::class, 'index'])->name('shared');
 
     Route::get('search', [SearchController::class, 'search'])->name('search');
     Route::get('recent', [SearchController::class, 'recent'])->name('recent');

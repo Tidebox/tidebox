@@ -42,8 +42,10 @@ import type {
 import { NEW_FOLDER_EVENT } from '@/shell/events';
 
 /**
- * The file listing: a folder ('files'), the starred items or the search
- * results. The last two are read-only: no upload, no new folder.
+ * The file listing: a folder ('files'), the starred items, the search
+ * results or what other accounts shared with the user ('shared'). Only a
+ * folder listing takes uploads and new folders, and a folder someone
+ * shared only with "Can view" does not (files.canWrite).
  *
  * This page only wires things together. Markup lives in components/files,
  * and features are added as files under resources/js/files (actions,
@@ -130,7 +132,7 @@ fileBehaviors.forEach((install) => install(files));
 
 // "+ New > New folder" in the sidebar (only offered on a folder listing).
 useEventListener(window, NEW_FOLDER_EVENT, () => {
-    if (files.isFilesView.value) {
+    if (files.canWrite.value) {
         files.newFolderOpen.value = true;
     }
 });
@@ -148,22 +150,23 @@ useContextMenuProvider((target) => {
     const uploadInput = document.querySelector<HTMLInputElement>(
         '[data-upload-input]',
     );
-    const create = uploadInput
-        ? [
-              {
-                  key: 'new-folder',
-                  icon: 'create_new_folder',
-                  label: t('contextMenu.newFolder'),
-                  run: () => (files.newFolderOpen.value = true),
-              },
-              {
-                  key: 'upload',
-                  icon: 'upload_file',
-                  label: t('contextMenu.upload'),
-                  run: () => uploadInput.click(),
-              },
-          ]
-        : [];
+    const create =
+        uploadInput && files.canWrite.value
+            ? [
+                  {
+                      key: 'new-folder',
+                      icon: 'create_new_folder',
+                      label: t('contextMenu.newFolder'),
+                      run: () => (files.newFolderOpen.value = true),
+                  },
+                  {
+                      key: 'upload',
+                      icon: 'upload_file',
+                      label: t('contextMenu.upload'),
+                      run: () => uploadInput.click(),
+                  },
+              ]
+            : [];
     const page = [
         ...(files.items.value.length
             ? [
@@ -188,7 +191,7 @@ useContextMenuProvider((target) => {
 });
 
 const drop = useFileDropUpload({
-    enabled: () => files.isFilesView.value && !ui.hasOverlay.value,
+    enabled: () => files.canWrite.value && !ui.hasOverlay.value,
     target: () => props.folder?.id ?? null,
     onDrop: (dropped, target) => {
         if (dropped.unreadable > 0) {
@@ -208,6 +211,10 @@ const panel = computed(() => panelExtension(ui.panel.value, view.value));
 const title = computed(() => {
     if (view.value === 'starred') {
         return t('files.starredTitle');
+    }
+
+    if (view.value === 'shared') {
+        return t('sharedWithMe.title');
     }
 
     if (view.value === 'search') {

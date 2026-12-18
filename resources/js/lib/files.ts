@@ -2,8 +2,27 @@ import { formatBytes } from '@/composables/useFormat';
 import { folderTextClass } from '@/lib/folderAppearance';
 import type { FileSortKey, SortDirection } from '@/types/shared';
 
-/** The three listings rendered by pages/files/Index.vue. */
-export type FileView = 'files' | 'starred' | 'search';
+/** The listings rendered by pages/files/Index.vue. */
+export type FileView = 'files' | 'starred' | 'search' | 'shared';
+
+/** Access levels of a people share (FileGrant on the server). */
+export type GrantPermission = 'view' | 'edit';
+
+/**
+ * What the signed-in user may do with an item someone else shared with
+ * them (Sharing\FileAccess::capabilities); missing on their own items,
+ * which allow everything.
+ */
+export interface ItemCapabilities {
+    /** Change the content: upload into, create inside, save, restore versions. */
+    edit: boolean;
+    rename: boolean;
+    delete: boolean;
+    move: boolean;
+    share: boolean;
+}
+
+export type Capability = keyof ItemCapabilities;
 
 export type ViewMode = 'grid' | 'list';
 
@@ -43,6 +62,27 @@ export interface FileItem {
     child_count?: number;
     /** Videos: length in seconds, null until inspected (grid listings only). */
     duration?: number | null;
+    /** Items shared with the user by someone else: what they may do. */
+    can?: ItemCapabilities;
+    /** Items shared with the user: the owner's name. */
+    owner_name?: string | null;
+    /** "Shared with me" rows: the grant that reaches the item. */
+    grant?: { id: string; permission: GrantPermission; created_at: string };
+    /** Own items: how many people of this server it is shared with. */
+    grants_count?: number;
+}
+
+/** Whether the user may do this with the item (own items: always). */
+export function canDo(
+    item: { can?: ItemCapabilities | null },
+    capability: Capability,
+): boolean {
+    return !item.can || item.can[capability];
+}
+
+/** Whether the item belongs to the signed-in user. */
+export function isOwn(item: { can?: ItemCapabilities | null }): boolean {
+    return !item.can;
 }
 
 /**
@@ -60,6 +100,16 @@ export interface FolderRef {
     name: string;
     color?: string | null;
     icon?: string | null;
+    /** Folders shared with the user by someone else. */
+    can?: ItemCapabilities;
+}
+
+/** Sent with a folder someone else shared with the user. */
+export interface SharedFolderInfo {
+    owner_name: string;
+    permission: GrantPermission;
+    root_id: string;
+    root_name: string;
 }
 
 /**
@@ -71,6 +121,8 @@ export interface Breadcrumb {
     name?: string;
     key?: string;
     params?: Record<string, unknown>;
+    /** Roots that are not a folder ("Shared with me"). */
+    href?: string;
 }
 
 export function folderUrl(id: string | null): string {

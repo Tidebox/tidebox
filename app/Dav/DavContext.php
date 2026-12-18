@@ -5,6 +5,7 @@ namespace App\Dav;
 use App\Models\File;
 use App\Models\User;
 use App\Services\BlobStore;
+use App\Support\QuotaGuard;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Sabre\DAV\Exception\NotAuthenticated;
@@ -163,11 +164,13 @@ class DavContext
      * PROPFIND lists:
      *
      *  - used: the cached storage usage (current content, versions, trash);
-     *  - available: what is left of the quota, capped by what is really
+     *  - available: what is left of the quota (the account's own, and the
+     *    server allocation shared by every account), capped by what is really
      *    free on the disk that holds the blobs minus the reserve the server
-     *    keeps (tidebox.min_free_disk_bytes). With no quota (0) on a
-     *    local disk it is the free disk space; only with no quota on a
-     *    remote disk is nothing known, and PHP_INT_MAX is reported.
+     *    keeps (tidebox.min_free_disk_bytes). With no limit at all it is
+     *    the free disk space for an admin on a local disk; for a member
+     *    (who is not told the server's free space) or on a remote disk
+     *    nothing is known, and PHP_INT_MAX is reported.
      *
      * @return array{0: int, 1: int}
      */
@@ -178,14 +181,16 @@ class DavContext
         }
 
         $used = File::storageUsed($this->userId());
-        $limit = (int) config('tidebox.storage_quota');
-        $left = $limit > 0 ? max(0, $limit - $used) : null;
+        // The personal quota and the server allocation (QuotaGuard).
+        $left = QuotaGuard::remaining($this->userId());
         $disk = $this->freeDiskBytes();
 
         $available = match (true) {
             $left !== null && $disk !== null => min($left, $disk),
             $left !== null => $left,
-            $disk !== null => $disk,
+            // The raw free space of the server's disk is an admin's
+            // business: a member without any limit gets the "unknown" value.
+            $disk !== null && $this->user()->isAdmin() => $disk,
             default => PHP_INT_MAX,
         };
 

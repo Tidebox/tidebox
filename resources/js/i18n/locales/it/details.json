@@ -92,6 +92,12 @@
     },
     "views": {
         "starred": "Preferiti",
-        "search": "Risultati della ricerca"
+        "search": "Risultati della ricerca",
+        "shared": "Condivisi con me"
+    },
+    "people": {
+        "title": "Persone",
+        "none": "Non condiviso con nessuno su questo server.",
+        "manage": "Condividi con persone"
     }
 }

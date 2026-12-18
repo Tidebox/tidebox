@@ -17,6 +17,7 @@
     "saveError": "Non è stato possibile salvare. Riprova.",
     "setup": {
         "title": "Come attivarlo",
+        "adminOnly": "Il servizio ML non è ancora configurato su questo server. Un amministratore di Tidebox può configurarlo.",
         "step1": "Installa il servizio, nella cartella ml/ di Tidebox:",
         "step2": "Prepara il modello, una volta sola (scarica circa 2 GB e richiede qualche minuto):",
         "step3": "Crea un token segreto e scrivilo, con l'indirizzo, nel .env di Tidebox:",

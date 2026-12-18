@@ -1,0 +1,20 @@
+{
+    "title": "Condivisi con me",
+    "ownedBy": "Condiviso da {name}",
+    "leave": "Rimuovi dalla mia lista",
+    "left": "Rimosso dalla tua lista | {n} elementi rimossi dalla tua lista",
+    "leaveFailed": "Impossibile rimuoverlo dalla tua lista. Riprova.",
+    "emptyTitle": "Ancora niente condiviso con te",
+    "emptyHint": "Quando qualcuno di questo server condivide un file o una cartella con te, lo trovi qui.",
+    "emptyFolderHint": "Questa cartella è vuota. Puoi vederla ma non aggiungervi nulla.",
+    "bannerTitle": "{name} ha condiviso questa cartella con te",
+    "bannerEditHint": "Ciò che aggiungi occupa lo spazio di {name} e ciò che elimini finisce nel suo cestino.",
+    "bannerViewHint": "Puoi aprire, scaricare e copiare ciò che c'è qui nei tuoi file.",
+    "detailsTitle": "Condiviso con te",
+    "permissions": {
+        "view": "Puoi vedere",
+        "edit": "Puoi modificare"
+    },
+    "newHintList": "Apri una cartella condivisa con te con «Può modificare» per aggiungervi file.",
+    "newHintViewOnly": "Puoi solo vedere questa cartella: non puoi aggiungervi nulla."
+}

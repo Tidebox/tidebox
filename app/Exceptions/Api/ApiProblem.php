@@ -46,6 +46,15 @@ class ApiProblem extends RuntimeException
         return new self(404, 'not_found', $message);
     }
 
+    /**
+     * 403 permission_denied: an item another account shared with the user
+     * (people sharing), reachable, but not for this action.
+     */
+    public static function permissionDenied(string $message = 'This item is shared with you, but not for this action.'): self
+    {
+        return new self(403, 'permission_denied', $message);
+    }
+
     public static function trashed(string $message = 'The item is in the trash. Restore it first.'): self
     {
         return new self(409, 'trashed', $message);

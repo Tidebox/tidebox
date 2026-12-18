@@ -13,10 +13,12 @@ use App\Exceptions\Files\PathBlocked;
 use App\Exceptions\Files\StoreUnavailable;
 use App\Exceptions\Files\TreeCycle;
 use App\Models\File;
-use App\Rules\OwnedFolder;
+use App\Models\User;
+use App\Rules\WritableFolder;
 use App\Services\CopyJobs;
 use App\Services\CopyRequests;
 use App\Services\FileTree;
+use App\Services\Sharing\FileAccess;
 use App\Services\TreeMover;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -36,10 +38,26 @@ use Illuminate\Validation\Rule;
  *   422 invalid_name     a path segment is not a valid name (with "reason")
  *   409 name_conflict    names are taken in the destination (with "conflicts")
  *   409 path_blocked     a file has the name of a path segment (with "path")
+ *
+ * Folders another account shared with the user (FileAccess) take part:
+ * listing needs "view", adding needs "edit". A move stays inside one
+ * owner's tree and needs "edit" from above each item (never the shared
+ * item itself); a copy may leave a shared tree (into one's own files) or
+ * enter one shared for editing: the copies belong to the destination's
+ * owner and count against their quota.
  */
 class FileTreeController extends Controller
 {
     public function __construct(private FileTree $tree) {}
+
+    /**
+     * Resolved per call: the service keeps what it read for one request,
+     * and a controller instance can outlive a request.
+     */
+    private function access(): FileAccess
+    {
+        return app(FileAccess::class);
+    }
 
     /**
      * POST /files/move
@@ -60,14 +78,15 @@ class FileTreeController extends Controller
         $data = $request->validate([
             'ids' => ['required', 'array', 'min:1', 'max:1000'],
             'ids.*' => ['required', 'uuid'],
-            'target_id' => ['present', 'nullable', 'uuid', new OwnedFolder],
+            'target_id' => ['present', 'nullable', 'uuid', new WritableFolder],
             'on_conflict' => ['sometimes', 'nullable', 'string', Rule::in(TreeMover::POLICIES)],
             'on_file_conflict' => ['sometimes', 'nullable', 'string', Rule::in(TreeMover::FILE_POLICIES)],
             'resolutions' => ['sometimes', 'nullable', 'array', 'max:1000'],
             'resolutions.*' => ['required', 'string', Rule::in(TreeMover::RESOLUTIONS)],
         ]);
 
-        $userId = (int) Auth::id();
+        /** @var User $user */
+        $user = Auth::user();
         $ids = array_values(array_unique(array_map(
             static fn (string $id): string => strtolower($id),
             $data['ids'],
@@ -83,6 +102,9 @@ class FileTreeController extends Controller
         }
 
         try {
+            // Whose tree the destination is in: the user's, or the owner of
+            // a folder shared with them for editing.
+            $userId = $this->access()->writableFolderOwner($user, $data['target_id'] ?? null);
             $target = $this->tree->resolveFolder($data['target_id'] ?? null, $userId);
 
             $nodes = File::query()
@@ -92,7 +114,10 @@ class FileTreeController extends Controller
                 ->get()
                 ->keyBy(fn (File $file) => (string) $file->id);
 
-            if ($nodes->count() !== count($ids)) {
+            // Nothing crosses from one account's tree into another's, and
+            // inside a shared tree every item needs "edit" from above it.
+            if ($nodes->count() !== count($ids)
+                || $nodes->contains(fn (File $file) => ! $user->can('move', $file))) {
                 throw new InvalidSource;
             }
 
@@ -154,21 +179,29 @@ class FileTreeController extends Controller
         $data = $request->validate([
             'ids' => ['required', 'array', 'min:1', 'max:1000'],
             'ids.*' => ['required', 'uuid'],
-            'target_id' => ['present', 'nullable', 'uuid', new OwnedFolder],
+            'target_id' => ['present', 'nullable', 'uuid', new WritableFolder],
             'on_conflict' => ['sometimes', 'nullable', 'string', Rule::in(TreeMover::POLICIES)],
             'on_file_conflict' => ['sometimes', 'nullable', 'string', Rule::in(TreeMover::FILE_POLICIES)],
             'resolutions' => ['sometimes', 'nullable', 'array', 'max:1000'],
             'resolutions.*' => ['required', 'string', Rule::in(TreeMover::RESOLUTIONS)],
         ]);
 
+        /** @var User $user */
+        $user = Auth::user();
+
         try {
+            $targetOwner = $this->access()->writableFolderOwner($user, $data['target_id'] ?? null);
+            $sourceOwner = $this->sourceOwner($user, $data['ids']);
+
             $result = $copies->copy(
-                (int) Auth::id(),
+                $targetOwner,
                 $data['ids'],
                 $data['target_id'] ?? null,
                 $data['on_conflict'] ?? TreeMover::KEEP_BOTH,
                 $data['on_file_conflict'] ?? TreeMover::KEEP_BOTH,
                 $data['resolutions'] ?? [],
+                $sourceOwner,
+                (int) $user->id,
             );
         } catch (InvalidSource $e) {
             return $this->problem(422, 'source_invalid', $e->getMessage());
@@ -227,20 +260,25 @@ class FileTreeController extends Controller
     public function folders(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'parent_id' => ['sometimes', 'nullable', 'uuid', new OwnedFolder],
+            'parent_id' => ['sometimes', 'nullable', 'uuid', new WritableFolder(read: true)],
         ]);
 
+        /** @var User $user */
+        $user = Auth::user();
         $parentId = isset($data['parent_id']) ? strtolower($data['parent_id']) : null;
+        $ownerId = $this->access()->readableFolderOwner($user, $parentId);
+        $own = $ownerId === (int) $user->id;
 
         $folders = File::query()
-            ->where('user_id', Auth::id())
+            ->where('user_id', $ownerId)
             ->where('parent_id', $parentId)
             ->where('type', 'folder')
             ->notTrashed()
             ->select(['id', 'name'])
             ->withExists([
                 'children as has_children' => fn ($query) => $query->where('type', 'folder')->where('is_trashed', false),
-                'shares as has_share' => fn ($query) => $query->active(),
+                // The owner's public links are none of a recipient's business.
+                'shares as has_share' => fn ($query) => $own ? $query->active() : $query->whereRaw('1 = 0'),
             ])
             ->orderByRaw('lower(name)')
             ->orderBy('name')
@@ -269,19 +307,20 @@ class FileTreeController extends Controller
     public function ensure(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'parent_id' => ['sometimes', 'nullable', 'uuid', new OwnedFolder],
+            'parent_id' => ['sometimes', 'nullable', 'uuid', new WritableFolder],
             'paths' => ['required', 'array', 'min:1', 'max:1000'],
             // An empty path reaches us as null (ConvertEmptyStringsToNull);
             // it is refused below with the same code as any other bad name.
             'paths.*' => ['present', 'max:4096'],
         ]);
 
-        $userId = (int) Auth::id();
+        /** @var User $user */
+        $user = Auth::user();
         $parentId = $data['parent_id'] ?? null;
         $paths = self::untrimmedPaths($request, $data['paths']);
 
         try {
-            $folders = $this->tree->ensurePaths($userId, $parentId, $paths);
+            $folders = $this->tree->ensurePaths($this->access()->writableFolderOwner($user, $parentId), $parentId, $paths);
         } catch (InvalidParent $e) {
             return $this->problem(422, 'parent_invalid', $e->getMessage());
         } catch (InvalidPath $e) {
@@ -296,6 +335,27 @@ class FileTreeController extends Controller
 
         // An object even when every key looks like a list index ("0", "1").
         return response()->json(['folders' => (object) $folders]);
+    }
+
+    /**
+     * The one account all the items to copy belong to, after checking the
+     * user may see each of them (their own, or shared with them).
+     *
+     * @param  array<int, mixed>  $ids
+     *
+     * @throws InvalidSource
+     */
+    private function sourceOwner(User $user, array $ids): int
+    {
+        $ids = CopyRequests::normalizeIds($ids);
+        $visible = $this->access()->visible($user, $ids);
+        $owners = $visible->map(fn (File $file) => (int) $file->user_id)->unique();
+
+        if ($visible->count() !== count($ids) || $owners->count() !== 1) {
+            throw new InvalidSource;
+        }
+
+        return (int) $owners->first();
     }
 
     /**

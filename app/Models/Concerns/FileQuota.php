@@ -17,6 +17,9 @@ trait FileQuota
     /** Seconds a user's summed usage is kept before it is counted again. */
     public const USAGE_TTL = 300;
 
+    /** Cache key of the usage of every account together. */
+    public const TOTAL_USAGE_KEY = 'cloudspace:used:all';
+
     /**
      * Total bytes a user has stored, including retained version history
      * (previous versions occupy real disk space even though only the
@@ -28,30 +31,7 @@ trait FileQuota
      */
     public static function storageUsed(int $userId): int
     {
-        $key = static::usageCacheKey($userId);
-
-        try {
-            $cached = Cache::get($key);
-
-            if (is_numeric($cached)) {
-                return (int) $cached;
-            }
-        } catch (Throwable $e) {
-            // A broken cache must not take every page down with it.
-            report($e);
-
-            return static::countStorageUsed($userId);
-        }
-
-        $used = static::countStorageUsed($userId);
-
-        try {
-            Cache::put($key, $used, static::USAGE_TTL);
-        } catch (Throwable $e) {
-            report($e);
-        }
-
-        return $used;
+        return static::cachedUsage(static::usageCacheKey($userId), static fn (): int => static::countStorageUsed($userId));
     }
 
     /** The same total, counted from the rows (two SUM queries). */
@@ -70,16 +50,54 @@ trait FileQuota
         return $current + $versions;
     }
 
-    /** Whether adding $deltaBytes would push the user over the configured quota. */
-    public static function wouldExceedQuota(int $userId, int $deltaBytes): bool
+    /**
+     * Total bytes stored by every account together: what counts against
+     * the server allocation (tidebox.storage_quota). Cached and flushed
+     * like storageUsed(): flushUsage() of any account forgets it too.
+     */
+    public static function totalStorageUsed(): int
     {
-        $quota = (int) config('tidebox.storage_quota');
+        return static::cachedUsage(static::TOTAL_USAGE_KEY, static fn (): int => static::countTotalStorageUsed());
+    }
 
-        if ($quota <= 0 || $deltaBytes <= 0) {
-            return false;
+    /** The same total, counted from the rows (two SUM queries). */
+    public static function countTotalStorageUsed(): int
+    {
+        $current = (int) static::query()->whereNotNull('size')->sum('size');
+        $versions = (int) DB::table('file_versions')->sum('size');
+
+        return $current + $versions;
+    }
+
+    /**
+     * A usage figure from the cache, counted and cached when missing.
+     *
+     * @param  callable(): int  $count
+     */
+    private static function cachedUsage(string $key, callable $count): int
+    {
+        try {
+            $cached = Cache::get($key);
+
+            if (is_numeric($cached)) {
+                return (int) $cached;
+            }
+        } catch (Throwable $e) {
+            // A broken cache must not take every page down with it.
+            report($e);
+
+            return $count();
         }
 
-        return static::storageUsed($userId) + $deltaBytes > $quota;
+        $used = $count();
+
+        try {
+            Cache::put($key, $used, static::USAGE_TTL);
+        } catch (Throwable $e) {
+            report($e);
+        }
+
+        return $used;
     }
 
     /**
@@ -98,9 +116,9 @@ trait FileQuota
     }
 
     /**
-     * Forget the cached usage of a user. Call it after every write that
-     * changes how many bytes the user stores, including bulk writes that
-     * fire no model event.
+     * Forget the cached usage of a user, and the total of every account.
+     * Call it after every write that changes how many bytes the user
+     * stores, including bulk writes that fire no model event.
      *
      * Inside a transaction the value is forgotten now and again after the
      * commit, so a request that re-counts in between (and caches the sum
@@ -113,6 +131,7 @@ trait FileQuota
         $forget = static function () use ($userId): void {
             try {
                 Cache::forget(static::usageCacheKey($userId));
+                Cache::forget(static::TOTAL_USAGE_KEY);
             } catch (Throwable $e) {
                 report($e);
             }

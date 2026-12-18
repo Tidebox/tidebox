@@ -3,8 +3,9 @@
 namespace App\Concerns;
 
 use App\Models\User;
+use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
-use Illuminate\Validation\Rule;
+use Illuminate\Support\Str;
 
 trait ProfileValidationRules
 {
@@ -32,9 +33,11 @@ trait ProfileValidationRules
     }
 
     /**
-     * Get the validation rules used to validate user emails.
+     * Get the validation rules used to validate user emails. An address is
+     * taken whatever its case (the users_email_lower_unique index); callers
+     * store it lowercased (self::normalEmail()).
      *
-     * @return array<int, ValidationRule|array<mixed>|string>
+     * @return array<int, ValidationRule|Closure|array<mixed>|string>
      */
     protected function emailRules(?int $userId = null): array
     {
@@ -43,9 +46,22 @@ trait ProfileValidationRules
             'string',
             'email',
             'max:255',
-            $userId === null
-                ? Rule::unique(User::class)
-                : Rule::unique(User::class)->ignore($userId),
+            static function (string $attribute, mixed $value, Closure $fail) use ($userId): void {
+                $taken = User::query()
+                    ->whereRaw('lower(email) = ?', [self::normalEmail($value)])
+                    ->when($userId !== null, fn ($query) => $query->whereKeyNot($userId))
+                    ->exists();
+
+                if ($taken) {
+                    $fail(__('validation.unique'));
+                }
+            },
         ];
+    }
+
+    /** An e-mail address the way it is stored: trimmed, lowercase. */
+    protected static function normalEmail(mixed $email): string
+    {
+        return is_string($email) ? Str::lower(trim($email)) : '';
     }
 }

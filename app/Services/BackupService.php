@@ -60,8 +60,6 @@ class BackupService
     /** Cache keys of the shared prop (see HandleInertiaRequests). */
     public const ALERT_CACHE_KEY = 'cloudspace:backup-alert';
 
-    public const OWNER_CACHE_KEY = 'cloudspace:backup-owner';
-
     public const ALERT_CACHE_SECONDS = 300;
 
     private const LOCK = 'cloudspace:backup'; // internal lock name, kept from before the rename
@@ -413,24 +411,13 @@ class BackupService
     }
 
     /**
-     * Whether the user may see and manage the backups: the owner of the
-     * installation, which is its first account. A dump holds every account,
-     * so a second account (only made with tidebox:user --force) never
-     * gets to it.
+     * Whether the user may see and manage the backups: an admin of the
+     * installation (Gate "admin"). A dump holds every account, so a member
+     * never gets to it.
      */
     public static function canManage(?User $user): bool
     {
-        if ($user === null) {
-            return false;
-        }
-
-        try {
-            $owner = Cache::remember(self::OWNER_CACHE_KEY, self::ALERT_CACHE_SECONDS, static fn () => (string) User::query()->min('id'));
-        } catch (Throwable) {
-            $owner = (string) User::query()->min('id');
-        }
-
-        return $owner !== '' && (string) $user->getKey() === $owner;
+        return $user !== null && $user->isAdmin();
     }
 
     /**

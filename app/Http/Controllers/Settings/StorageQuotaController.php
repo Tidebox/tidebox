@@ -7,13 +7,19 @@ use App\Services\ServerSettings;
 use App\Support\StorageAllocation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
-/** PUT settings/storage/quota: the space given to Tidebox, in GiB. */
+/**
+ * PUT settings/storage/quota: the space given to Tidebox, every account
+ * together, in GiB. Admins only (Gate "admin" on the route, again here).
+ */
 class StorageQuotaController extends Controller
 {
     public function update(Request $request): RedirectResponse
     {
-        $limits = StorageAllocation::for((int) $request->user()->id);
+        Gate::authorize('admin');
+
+        $limits = StorageAllocation::current();
         $gib = StorageAllocation::GIB;
 
         $data = $request->validate([

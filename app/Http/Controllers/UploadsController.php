@@ -14,6 +14,7 @@ use App\Exceptions\Files\StoreUnavailable;
 use App\Exceptions\Files\UploadRejected;
 use App\Models\UploadSession;
 use App\Models\User;
+use App\Services\Sharing\FileAccess;
 use App\Services\UploadSessionService;
 use App\Services\UploadSource;
 use App\Services\WriteOptions;
@@ -30,10 +31,23 @@ use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
  * App\Services\UploadSessionService). Every error answer is
  * {code, message} plus fields the client needs to act on it (the server
  * offset after a 409 offset_mismatch, the existing item after a conflict).
+ *
+ * A folder another account shared with the user for editing takes uploads
+ * too: the file is the owner's and counts against the owner's quota, the
+ * session remembers who uploaded (see UploadSessionService::start()).
  */
 class UploadsController extends Controller
 {
     public function __construct(private UploadSessionService $uploads) {}
+
+    /**
+     * Resolved per call: the service keeps what it read for one request,
+     * and a controller instance can outlive a request.
+     */
+    private function access(): FileAccess
+    {
+        return app(FileAccess::class);
+    }
 
     /** POST /uploads/check: which of up to 2000 items would clash with an existing name. */
     public function check(Request $request): JsonResponse
@@ -47,7 +61,7 @@ class UploadsController extends Controller
         ]);
 
         return $this->guard(fn () => response()->json(
-            $this->uploads->check($this->user($request), $data['parent_id'] ?? null, $data['items']),
+            $this->uploads->check($this->owner($request, $data['parent_id'] ?? null), $data['parent_id'] ?? null, $data['items']),
         ));
     }
 
@@ -66,7 +80,14 @@ class UploadsController extends Controller
         ]);
 
         return $this->guard(function () use ($request, $data) {
-            $result = $this->uploads->start($this->user($request), $data, $request->file('thumb'), null, UploadSource::fromBrowserRequest($request));
+            $result = $this->uploads->start(
+                $this->owner($request, $data['parent_id'] ?? null),
+                $data,
+                $request->file('thumb'),
+                null,
+                UploadSource::fromBrowserRequest($request),
+                $this->user($request),
+            );
 
             if ($result instanceof WriteResult || $result->isComplete()) {
                 return $this->json($this->uploads->presentCompletion($result), 200, $result instanceof UploadSession ? $result : null);
@@ -80,7 +101,7 @@ class UploadsController extends Controller
     public function show(Request $request, string $upload): JsonResponse
     {
         return $this->guard(function () use ($request, $upload) {
-            $session = $this->uploads->settle($this->uploads->find($this->user($request), $upload));
+            $session = $this->uploads->settle($this->uploads->find($this->user($request), $upload, shared: true));
 
             return $this->answer($session);
         });
@@ -90,7 +111,7 @@ class UploadsController extends Controller
     public function append(Request $request, string $upload): JsonResponse
     {
         return $this->guard(function () use ($request, $upload) {
-            $session = $this->uploads->find($this->user($request), $upload);
+            $session = $this->uploads->find($this->user($request), $upload, shared: true);
 
             $session = $this->uploads->append(
                 $session,
@@ -108,7 +129,7 @@ class UploadsController extends Controller
     public function destroy(Request $request, string $upload): Response|JsonResponse
     {
         return $this->guard(function () use ($request, $upload) {
-            $this->uploads->cancel($this->uploads->find($this->user($request), $upload));
+            $this->uploads->cancel($this->uploads->find($this->user($request), $upload, shared: true));
 
             return response()->noContent();
         });
@@ -186,6 +207,20 @@ class UploadsController extends Controller
         }
 
         return $response;
+    }
+
+    /**
+     * Whose tree the upload goes into: the user's, or the owner of a folder
+     * shared with the user for editing.
+     *
+     * @throws InvalidParent
+     */
+    private function owner(Request $request, ?string $parentId): User
+    {
+        $user = $this->user($request);
+        $ownerId = $this->access()->writableFolderOwner($user, $parentId);
+
+        return $ownerId === (int) $user->id ? $user : User::query()->findOrFail($ownerId);
     }
 
     private function user(Request $request): User

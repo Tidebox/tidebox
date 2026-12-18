@@ -6,6 +6,8 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\FileData;
 use App\Models\File;
 use App\Models\Share;
+use App\Models\User;
+use App\Services\Sharing\FileAccess;
 use App\Support\FilePaths;
 use App\Support\ListingExtras;
 use Illuminate\Database\Eloquent\Builder;
@@ -15,7 +17,10 @@ use Illuminate\Support\Facades\Auth;
 use Inertia\Inertia;
 use Inertia\Response;
 
-/** The owner's folder listings: root, a folder, starred items. */
+/**
+ * Folder listings: the root, a folder, starred items, and the folders of
+ * other accounts shared with the user (people sharing).
+ */
 class BrowseController extends Controller
 {
     /**
@@ -62,14 +67,19 @@ class BrowseController extends Controller
         return $this->listing(null);
     }
 
-    public function show(File $folder): Response
+    public function show(File $folder, FileAccess $access): Response
     {
         $this->authorize('view', $folder);
 
         // A file id or a folder in the trash is not a place to browse.
         abort_unless($folder->isFolder() && ! $folder->is_trashed, 404);
 
-        return $this->listing($folder);
+        /** @var User $user */
+        $user = Auth::user();
+
+        return (int) $folder->user_id === (int) $user->id
+            ? $this->listing($folder)
+            : $this->sharedListing($user, $folder, $access);
     }
 
     public function starred(): Response
@@ -88,6 +98,57 @@ class BrowseController extends Controller
             'itemsMeta' => Inertia::always($meta),
             'breadcrumbs' => [FileData::rootCrumb('files.starredTitle')],
             'view' => 'starred',
+        ]);
+    }
+
+    /**
+     * A folder of another account shared with the user: everything it
+     * holds, photos and videos included (they do not enter the user's own
+     * Photos view), with what the user may do with each item. The trail
+     * starts at "Shared with me" and the topmost folder shared with them:
+     * nothing of the owner's tree above it is shown.
+     */
+    private function sharedListing(User $user, File $folder, FileAccess $access): Response
+    {
+        [$items, $meta] = $this->capped(
+            File::query()
+                ->where('user_id', $folder->user_id)
+                ->where('parent_id', $folder->id)
+                ->notTrashed(),
+            own: false,
+        );
+
+        $items = $access->annotate($user, collect($items)->values());
+        $resolved = $access->resolve($user, $folder);
+
+        $breadcrumbs = [['id' => null, 'key' => 'sharedWithMe.title', 'href' => '/shared']];
+
+        foreach ($access->pathFromRoot($user, $folder) as $crumb) {
+            $breadcrumbs[] = $crumb;
+        }
+
+        $breadcrumbs[] = ['id' => $folder->id, 'name' => $folder->name];
+
+        return Inertia::render('files/Index', [
+            'folder' => [
+                'id' => $folder->id,
+                'name' => $folder->name,
+                'color' => $folder->getAttribute('color'),
+                'icon' => $folder->getAttribute('icon'),
+                'can' => $access->capabilities($user, $folder),
+            ],
+            'items' => FileData::collection(ListingExtras::for($items, withMedia: true)),
+            'itemsMeta' => Inertia::always($meta),
+            'breadcrumbs' => $breadcrumbs,
+            'view' => 'files',
+            'shared' => [
+                'owner_name' => $access->ownerName((int) $folder->user_id),
+                'permission' => $resolved['permission'],
+                'root_id' => $resolved['root'],
+                'root_name' => $breadcrumbs[1]['name'] ?? $folder->name,
+            ],
+            'inside_shared' => false,
+            'shared_via' => null,
         ]);
     }
 
@@ -206,9 +267,10 @@ class BrowseController extends Controller
      * was cut; only then a COUNT tells how many items there really are.
      *
      * @param  Builder<File>  $query  the filter, without columns or order
+     * @param  bool  $own  the user's own items: with their public links and people
      * @return array{0: iterable<File>, 1: array{total: int, truncated: true}|null}
      */
-    private function capped(Builder $query): array
+    private function capped(Builder $query, bool $own = true): array
     {
         $max = (int) config('tidebox.listing_max', self::DEFAULT_LISTING_MAX);
 
@@ -218,8 +280,12 @@ class BrowseController extends Controller
 
         $items = (clone $query)
             ->select(self::LISTING_COLUMNS)
-            // Live links per item, for the "shared" badge and actions.
-            ->withCount(['shares as shares_count' => fn (Builder $shares) => $shares->active()])
+            // Live links and people per item, for the "shared" badges and
+            // actions; the owner's business only.
+            ->when($own, fn (Builder $own) => $own->withCount([
+                'shares as shares_count' => fn (Builder $shares) => $shares->active(),
+                'grants as grants_count',
+            ]))
             ->foldersFirst()
             ->orderBy('id')
             ->limit($max + 1)

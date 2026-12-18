@@ -209,6 +209,35 @@ final class FileItem
             $data['has_children'] = (bool) $attributes['has_children'];
         }
 
+        // (people_sharing) An item of another account shared with this one,
+        // annotated by FileAccess::annotate(): whose it is and what the user
+        // may do. The owner's star and public links are not theirs to see.
+        // The user's own items never carry these keys.
+        if (array_key_exists('can', $attributes)) {
+            $data['is_starred'] = false;
+            $data['shares_count'] = 0;
+            $data['owner'] = [
+                'id' => (int) $file->user_id,
+                'name' => (string) ($attributes['owner_name'] ?? ''),
+            ];
+            $data['can'] = (array) $attributes['can'];
+
+            if (array_key_exists('permission', $attributes)) {
+                $data['permission'] = $attributes['permission'];
+            }
+
+            // The item that was shared itself: its parent is the owner's
+            // folder, which the user does not reach.
+            if (! empty($attributes['share_root'])) {
+                $data['parent_id'] = null;
+            }
+        }
+
+        // GET shared: when the item was shared with the user.
+        if (array_key_exists('shared_at', $attributes)) {
+            $data['shared_at'] = self::date($attributes['shared_at']);
+        }
+
         return $data;
     }
 

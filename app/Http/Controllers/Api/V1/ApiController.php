@@ -9,6 +9,8 @@ use App\Http\Pagination\ApiCursor;
 use App\Http\Resources\Api\FileItem;
 use App\Models\Device;
 use App\Models\File;
+use App\Models\User;
+use App\Services\Sharing\FileAccess;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
@@ -16,8 +18,10 @@ use Illuminate\Support\Str;
 
 /**
  * Helpers of the file API controllers: the authenticated user and device,
- * the owner's items (anything else is 404 not_found, never 403), the
- * rev preconditions and offset paging.
+ * the owner's items, the items other accounts shared with the user
+ * (people sharing: FileAccess decides, 404 not_found without any access,
+ * 403 permission_denied when reachable but not for that action), the rev
+ * preconditions and offset paging.
  */
 abstract class ApiController extends Controller
 {
@@ -31,11 +35,30 @@ abstract class ApiController extends Controller
         return AuthenticateDevice::device($request);
     }
 
+    protected function user(Request $request): User
+    {
+        /** @var User $user */
+        $user = $request->user();
+
+        return $user;
+    }
+
+    /**
+     * Resolved per call: the service keeps what it read for one request,
+     * and a controller instance can outlive a request.
+     */
+    protected function access(): FileAccess
+    {
+        return app(FileAccess::class);
+    }
+
     /**
      * An item of the user, in the trash or not, with the FileItem columns
-     * and its link count.
+     * and its link count. For the endpoints that stay the owner's alone:
+     * an item another account shared with the user (people sharing) is
+     * 403 permission_denied there, anything else 404.
      *
-     * @throws ApiProblem 404 not_found
+     * @throws ApiProblem 404 not_found, 403 permission_denied
      */
     protected function ownedItem(Request $request, string $id): File
     {
@@ -48,7 +71,185 @@ abstract class ApiController extends Controller
             ->where('user_id', $this->userId($request))
             ->first();
 
-        return $file ?? throw ApiProblem::notFound();
+        if ($file !== null) {
+            return $file;
+        }
+
+        $other = File::query()->whereKey(strtolower($id))->first();
+
+        if ($other !== null && $this->access()->permission($this->user($request), $other) !== null) {
+            throw ApiProblem::permissionDenied('This item is shared with you; only its owner can do this.');
+        }
+
+        throw ApiProblem::notFound();
+    }
+
+    /**
+     * An item of the user, or one another account shared with them
+     * (people sharing) that they may $ability (FileAccess: view, edit,
+     * manage). The user's own items come in the trash or not, exactly as
+     * ownedItem(); a shared item is never in the trash.
+     *
+     * The row is not annotated (it may be written to): send it with
+     * itemJson().
+     *
+     * @throws ApiProblem 404 not_found (no access at all), 403 permission_denied
+     */
+    protected function reachableItem(Request $request, string $id, string $ability = 'view'): File
+    {
+        if (! Str::isUuid($id)) {
+            throw ApiProblem::notFound();
+        }
+
+        $file = FileItem::select(File::query())->whereKey(strtolower($id))->first();
+
+        if ($file === null) {
+            throw ApiProblem::notFound();
+        }
+
+        if ((int) $file->user_id === $this->userId($request)) {
+            return $file;
+        }
+
+        $user = $this->user($request);
+
+        if ($this->access()->permission($user, $file) === null) {
+            throw ApiProblem::notFound();
+        }
+
+        if (! $this->access()->allows($user, $file, $ability)) {
+            throw ApiProblem::permissionDenied();
+        }
+
+        return $file;
+    }
+
+    /**
+     * A file (not a folder), see reachableItem().
+     *
+     * @throws ApiProblem 404 not_found, 403 permission_denied
+     */
+    protected function reachableFile(Request $request, string $id, string $ability = 'view'): File
+    {
+        $file = $this->reachableItem($request, $id, $ability);
+
+        if ($file->isFolder()) {
+            throw ApiProblem::notFound();
+        }
+
+        return $file;
+    }
+
+    /**
+     * A live folder of the user or shared with them, or null for "root".
+     *
+     * @throws ApiProblem 404 not_found, 409 trashed, 403 permission_denied
+     */
+    protected function reachableFolder(Request $request, string $id, string $ability = 'view'): ?File
+    {
+        if ($id === 'root') {
+            return null;
+        }
+
+        $folder = $this->reachableItem($request, $id, $ability);
+
+        if (! $folder->isFolder()) {
+            throw ApiProblem::notFound();
+        }
+
+        if ($folder->is_trashed) {
+            throw ApiProblem::trashed('The folder is in the trash. Restore it first.');
+        }
+
+        return $folder;
+    }
+
+    /**
+     * The account new items in $parentId belong to: the user, or the owner
+     * of a folder shared with the user for editing (the items, the quota
+     * and the trash are the owner's). Anything that is not such a folder
+     * is left to the caller's usual checks (parent_invalid).
+     *
+     * @throws ApiProblem 403 permission_denied for a folder shared for viewing only
+     */
+    protected function writableOwner(Request $request, ?string $parentId): int
+    {
+        $user = $this->user($request);
+
+        if ($parentId === null || ! Str::isUuid($parentId)) {
+            return (int) $user->getKey();
+        }
+
+        $folder = File::query()->whereKey(strtolower($parentId))->first();
+
+        if ($folder === null || (int) $folder->user_id === (int) $user->getKey() || ! $folder->isFolder()) {
+            return (int) $user->getKey();
+        }
+
+        $permission = $this->access()->permission($user, $folder);
+
+        if ($permission === null) {
+            return (int) $user->getKey();
+        }
+
+        if (! $this->access()->allows($user, $folder, 'edit')) {
+            throw ApiProblem::permissionDenied('This folder is shared with you for viewing only.');
+        }
+
+        return (int) $folder->user_id;
+    }
+
+    /**
+     * Sets on every item of another account (people sharing) what the
+     * FileItem of such an item carries: can, owner, permission. Items the
+     * user does not reach are dropped; the user's own are left alone.
+     *
+     * @template TCollection of Collection<int, File>
+     *
+     * @param  TCollection  $files
+     * @return TCollection
+     */
+    protected function annotateShared(Request $request, Collection $files): Collection
+    {
+        $user = $this->user($request);
+        $access = $this->access();
+        $files = $access->annotate($user, $files);
+
+        foreach ($files as $file) {
+            if ((int) $file->user_id !== (int) $user->getKey()) {
+                $resolved = $access->resolve($user, $file);
+                $file->setAttribute('permission', $resolved['permission']);
+                // The item shared itself: its parent is the owner's, not the user's.
+                $file->setAttribute('share_root', $resolved['root'] === strtolower((string) $file->id));
+            }
+        }
+
+        return $files;
+    }
+
+    /**
+     * The FileItem of one item, annotated when it is another account's.
+     * Never pass a row that is written to afterwards: the annotations are
+     * attributes of the model.
+     *
+     * @return array<string, mixed>
+     *
+     * @throws ApiProblem 404 not_found for another account's item the user does not reach
+     */
+    protected function itemJson(Request $request, File $file): array
+    {
+        if ((int) $file->user_id === $this->userId($request)) {
+            return FileItem::from($file);
+        }
+
+        // Not reachable (any more): never serialise somebody else's row as is.
+        $annotated = $this->annotateShared($request, new Collection([$file]))->first();
+
+        if ($annotated === null) {
+            throw ApiProblem::notFound();
+        }
+
+        return FileItem::from($annotated);
     }
 
     /**
@@ -125,7 +326,7 @@ abstract class ApiController extends Controller
             }
         }
 
-        throw ApiProblem::preconditionFailed(['item' => FileItem::from($file)]);
+        throw ApiProblem::preconditionFailed(['item' => $this->itemJson($request, $file)]);
     }
 
     /**
@@ -171,12 +372,17 @@ abstract class ApiController extends Controller
      *
      * @param  list<string>  $ids
      */
-    protected function staleProblem(int $userId, array $ids): ApiProblem
+    protected function staleProblem(Request $request, array $ids): ApiProblem
     {
-        $items = FileItem::select(File::query())
-            ->where('user_id', $userId)
+        $userId = $this->userId($request);
+        $rows = FileItem::select(File::query())
             ->whereIn('id', array_values(array_filter($ids, fn ($id) => Str::isUuid($id))))
             ->get();
+
+        // The user's own rows, and (people_sharing) the other accounts' rows
+        // the user reaches, annotated; anything else is left out.
+        [$own, $foreign] = $rows->partition(fn (File $file) => (int) $file->user_id === $userId);
+        $items = $own->values()->concat($this->annotateShared($request, $foreign->values()));
 
         return ApiProblem::preconditionFailed(['items' => FileItem::collection($items)]);
     }
