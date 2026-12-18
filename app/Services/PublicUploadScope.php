@@ -45,4 +45,13 @@ final readonly class PublicUploadScope
 
         return $server === 0 ? $public : min($public, $server);
     }
+
+    /**
+     * Bytes one upload link accepts in any 24 hours, all visitors together
+     * (tidebox.public_upload_daily_bytes). 0 = no limit of its own.
+     */
+    public static function dailyBytes(): int
+    {
+        return max(0, (int) config('tidebox.public_upload_daily_bytes'));
+    }
 }

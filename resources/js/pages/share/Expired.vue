@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
 import { useI18n } from 'vue-i18n';
 import Icon from '@/components/Icon.vue';
 
@@ -28,9 +28,8 @@ const { t } = useI18n();
             </p>
         </div>
 
-        <Link
-            href="/"
-            class="mt-6 flex items-center gap-2 text-[13px] font-medium text-on-surface-variant transition-colors hover:text-primary"
+        <div
+            class="mt-6 flex items-center gap-2 text-[13px] font-medium text-on-surface-variant"
         >
             <img
                 src="/favicon.svg"
@@ -42,6 +41,6 @@ const { t } = useI18n();
                 draggable="false"
             />
             {{ t('share.poweredBy') }}
-        </Link>
+        </div>
     </div>
 </template>

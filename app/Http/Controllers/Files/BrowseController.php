@@ -93,11 +93,14 @@ class BrowseController extends Controller
 
     private function listing(?File $folder): Response
     {
+        // Photos and videos are seen in the Photos view, not here (owner
+        // decision 2026-12-18).
         [$items, $meta] = $this->capped(
             File::query()
                 ->where('user_id', Auth::id())
                 ->where('parent_id', $folder?->id)
-                ->notTrashed(),
+                ->notTrashed()
+                ->withoutMedia(),
         );
 
         $breadcrumbs = FileData::breadcrumbs($folder);

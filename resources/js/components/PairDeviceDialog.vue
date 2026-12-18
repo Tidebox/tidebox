@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { toast } from 'vue-sonner';
 import Icon from '@/components/Icon.vue';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -241,6 +242,22 @@ function copy(key: string, value: string) {
                 </div>
 
                 <template v-else-if="state === 'ready' && pairing">
+                    <Alert
+                        v-if="pairing.behind_access"
+                        variant="warning"
+                        class="rounded-[1.125rem]"
+                        data-test="pair-device-behind-access"
+                    >
+                        <Icon name="warning" :size="20" />
+                        <AlertDescription>
+                            {{
+                                t('devices.pairDialog.behindAccess', {
+                                    server: pairing.server,
+                                })
+                            }}
+                        </AlertDescription>
+                    </Alert>
+
                     <div class="flex flex-col items-center gap-3">
                         <div
                             class="rounded-2xl bg-white p-3 shadow-sm ring-1 ring-outline-variant"

@@ -782,9 +782,8 @@ watch(
         </main>
 
         <footer class="flex items-center justify-center pb-6">
-            <Link
-                href="/"
-                class="flex items-center gap-2 text-[13px] font-medium text-on-surface-variant transition-colors hover:text-primary"
+            <div
+                class="flex items-center gap-2 text-[13px] font-medium text-on-surface-variant"
             >
                 <img
                     src="/favicon.svg"
@@ -796,7 +795,7 @@ watch(
                     draggable="false"
                 />
                 {{ t('share.poweredBy') }}
-            </Link>
+            </div>
         </footer>
     </div>
 </template>

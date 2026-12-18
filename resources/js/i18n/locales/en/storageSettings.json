@@ -11,6 +11,24 @@
         "left": "{free} left",
         "barLabel": "Space used by files, versions and trash"
     },
+    "allocation": {
+        "title": "Space for Tidebox",
+        "description": "How much of the server disk Tidebox may use. The rest stays with the system and the other apps.",
+        "disk": "Server disk · {total}",
+        "diskFree": "{free} free",
+        "barLabel": "The server disk: other data, Tidebox files, the rest of the space given to Tidebox",
+        "other": "System and other apps · {size}",
+        "used": "Used by Tidebox · {size}",
+        "rest": "Still available to Tidebox · {size}",
+        "label": "Space given",
+        "min": "At least {size} (already used)",
+        "max": "At most {size} (keeps {margin} free on the disk)",
+        "save": "Save",
+        "saved": "Tidebox can now use {size}",
+        "error": "The space could not be changed. Try again.",
+        "unit": "GB",
+        "preset": "{n} GB"
+    },
     "kinds": {
         "files": "Files",
         "versions": "Previous versions",

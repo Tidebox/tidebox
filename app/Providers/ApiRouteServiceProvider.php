@@ -75,9 +75,10 @@ class ApiRouteServiceProvider extends ServiceProvider
             ));
         });
 
-        // Bytes: content, thumbnails, previews, version content, upload
-        // chunks and HEADs. A thumbnail grid or a chunked upload makes many
-        // small requests; they are counted apart from the JSON calls.
+        // Bytes: content, thumbnails, previews, version content, uploads
+        // (opening, chunks, HEADs, finalizing). A thumbnail grid or a camera
+        // backup makes many small requests; they are counted apart from the
+        // JSON calls.
         RateLimiter::for('device-transfer', function (Request $request) {
             $device = $request->attributes->get(AuthenticateDevice::ATTRIBUTE);
 

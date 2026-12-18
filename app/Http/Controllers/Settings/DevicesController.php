@@ -89,6 +89,9 @@ class DevicesController extends Controller
             'code' => $code,
             'link' => $link,
             'server' => url('/'),
+            // Cloudflare Access adds this header to every request it lets
+            // through: the browser passed its sign-in, the app cannot.
+            'behind_access' => $request->hasHeader('Cf-Access-Jwt-Assertion'),
             'qr' => QrCode::dataUri($link, 280),
             'expires_at' => date(DATE_ATOM, $expiresAt),
             'expires_in' => DevicePairingCodes::TTL,

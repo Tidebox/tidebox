@@ -58,7 +58,8 @@ return [
     | Quota and free space
     |--------------------------------------------------------------------------
     |
-    | "storage_quota" is the maximum per user (0 disables the limit).
+    | "storage_quota" is the maximum per user (0 disables the limit); the
+    | value chosen in Settings > Storage (server_settings) wins over it.
     | Writes are refused when the blob filesystem would drop below
     | "min_free_disk_bytes".
     |
@@ -156,6 +157,10 @@ return [
     'upload_session_ttl_hours' => (int) $env('UPLOAD_SESSION_TTL_HOURS', 72),
 
     'public_upload_max_bytes' => (int) $env('PUBLIC_UPLOAD_MAX_BYTES', 2 * $gib),
+
+    // Bytes one upload link accepts in any 24 hours, every visitor together
+    // (0 = no limit of its own; the quota and the free disk still apply).
+    'public_upload_daily_bytes' => (int) $env('PUBLIC_UPLOAD_DAILY_BYTES', 10 * $gib),
 
     'public_zip_max_bytes' => (int) $env('PUBLIC_ZIP_MAX_BYTES', 2 * $gib),
 

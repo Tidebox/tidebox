@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Head, Link } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import Icon from '@/components/Icon.vue';
@@ -407,6 +407,13 @@ function describe(error: unknown): string {
             return typeof max === 'number' && max > 0
                 ? t('shareUpload.errors.too_large', { size: formatBytes(max) })
                 : t('shareUpload.errors.too_large_plain');
+        }
+        case 'daily_limit': {
+            const max = error.body.max;
+
+            return t('shareUpload.errors.daily_limit', {
+                size: typeof max === 'number' ? formatBytes(max) : '',
+            });
         }
         case 'cannot_accept':
         case 'disk_full':
@@ -922,9 +929,8 @@ onBeforeUnmount(() => {
             </template>
         </div>
 
-        <Link
-            href="/"
-            class="mt-6 flex items-center gap-2 text-[13px] font-medium text-on-surface-variant transition-colors hover:text-primary"
+        <div
+            class="mt-6 flex items-center gap-2 text-[13px] font-medium text-on-surface-variant"
         >
             <img
                 src="/favicon.svg"
@@ -936,6 +942,6 @@ onBeforeUnmount(() => {
                 draggable="false"
             />
             {{ t('share.poweredBy') }}
-        </Link>
+        </div>
     </div>
 </template>

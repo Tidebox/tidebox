@@ -125,9 +125,7 @@ class PeopleController extends Controller
         ]);
         $this->ensureShown();
 
-        MlPerson::query()->where('user_id', (int) Auth::id())
-            ->whereIn('id', $data['people'])
-            ->update(['hidden' => (bool) $data['hidden']]);
+        $this->faces->hideMany((int) Auth::id(), array_map('intval', $data['people']), (bool) $data['hidden']);
 
         return back();
     }

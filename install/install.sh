@@ -41,7 +41,7 @@
 # scripts/release/export.sh stamps both lines for every release (from
 # VERSION and scripts/release/public.env): the copy on tidebox.dev always
 # installs one fixed version, and its images carry the same tag.
-RELEASE="0.2.0"
+RELEASE="0.3.0"
 PUBLIC_REPO="tidebox/tidebox"
 DEFAULT_IMAGE="ghcr.io/$PUBLIC_REPO:$RELEASE"
 DEFAULT_ML_IMAGE="ghcr.io/$PUBLIC_REPO-ml:$RELEASE"

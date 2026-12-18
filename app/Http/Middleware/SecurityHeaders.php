@@ -10,16 +10,18 @@ use Symfony\Component\HttpFoundation\Response;
 /**
  * Baseline response headers for every web response.
  *
- * HSTS is deliberately never sent: the instance is reached through
- * tailscale serve on a non-standard port and, on the LAN, over plain HTTP;
- * a cached HSTS entry for the host would lock other services on the same
- * name out.
+ * HSTS is deliberately not sent on the application's own host: it is
+ * reached through tailscale serve on a non-standard port and, on the LAN,
+ * over plain HTTP; a cached HSTS entry for the host would lock other
+ * services on the same name out. The public share host (RestrictShareHost)
+ * is only ever reached over HTTPS and gets it, for that one name.
  *
  * HTML pages also get a nonce-based Content-Security-Policy (tidebox.csp,
  * on by default): every script is same-origin or carries the per-request
  * nonce, and nothing is loaded from another origin (the fonts are bundled,
  * see resources/css/app.css) except the map tiles of the Photos > Map tab,
- * images from tile.openstreetmap.org (MAP_TILES). It is skipped while the
+ * images from tile.openstreetmap.org (MAP_TILES; not on the public share
+ * host, whose pages have no map). It is skipped while the
  * Vite dev server runs, whose HMR client needs eval and a websocket on
  * another port.
  */
@@ -78,8 +80,14 @@ class SecurityHeaders
             $headers->set('Cross-Origin-Opener-Policy', 'same-origin');
         }
 
+        $shareHost = RestrictShareHost::isShareHost($request);
+
+        if ($shareHost && $request->isSecure()) {
+            $headers->set('Strict-Transport-Security', 'max-age=31536000');
+        }
+
         if ($csp && self::cspEnabled() && self::isHtml($response) && ($nonce = Vite::cspNonce()) !== null) {
-            $headers->set('Content-Security-Policy', self::policy($nonce));
+            $headers->set('Content-Security-Policy', self::policy($nonce, mapTiles: ! $shareHost));
         }
 
         return $response;
@@ -91,13 +99,16 @@ class SecurityHeaders
         return (bool) config('tidebox.csp', true) && ! Vite::isRunningHot();
     }
 
-    public static function policy(string $nonce): string
+    /**
+     * @param  bool  $mapTiles  allow the photo map's tile images
+     */
+    public static function policy(string $nonce, bool $mapTiles = true): string
     {
         return implode('; ', [
             "default-src 'self'",
             "script-src 'self' 'nonce-{$nonce}'",
             "style-src 'self' 'unsafe-inline'",
-            "img-src 'self' data: blob: ".self::MAP_TILES,
+            "img-src 'self' data: blob:".($mapTiles ? ' '.self::MAP_TILES : ''),
             "media-src 'self' blob:",
             "font-src 'self' data:",
             "connect-src 'self'",

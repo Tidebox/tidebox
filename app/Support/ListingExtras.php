@@ -11,7 +11,8 @@ use Illuminate\Support\Facades\DB;
  * What the grid of the file manager shows besides the row itself:
  *
  *   child_count  on folders: how many items (not in the trash) are
- *                directly inside
+ *                directly inside, photos and videos left out (the Files
+ *                view does not list them)
  *   duration     on videos: length in seconds from media_metadata, null
  *                while the video has not been inspected yet
  *
@@ -58,7 +59,7 @@ final class ListingExtras
 
     /**
      * @param  list<string>  $ids
-     * @return array<string, int> folder id (lower case) => number of items
+     * @return array<string, int> folder id (lower case) => items but photos and videos
      */
     private static function childCounts(array $ids): array
     {
@@ -68,6 +69,7 @@ final class ListingExtras
             $rows = File::query()
                 ->whereIn('parent_id', $chunk)
                 ->notTrashed()
+                ->withoutMedia()
                 ->groupBy('parent_id')
                 ->select('parent_id', DB::raw('count(*) as aggregate'))
                 ->toBase()

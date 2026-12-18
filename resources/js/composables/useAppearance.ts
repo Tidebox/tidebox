@@ -1,3 +1,4 @@
+import axios from 'axios';
 import type { ComputedRef, Ref } from 'vue';
 import { computed, onMounted, ref } from 'vue';
 import type { Appearance, ResolvedAppearance } from '@/types';
@@ -104,6 +105,31 @@ export function applyAppearance(value: Appearance): void {
 
 let followingSystem = false;
 
+/** Until when a choice made here is still being saved (ms since epoch). */
+let savingUntil = 0;
+
+const isAppearance = (value: unknown): value is Appearance =>
+    value === 'light' || value === 'dark' || value === 'system';
+
+/**
+ * Follow the theme of the account when it was changed elsewhere (another
+ * browser, the Android app): the activity poll brings it every few seconds.
+ * A choice made in this tab a moment ago wins until it is saved.
+ */
+export function followAccountAppearance(value: unknown): void {
+    if (
+        !isAppearance(value) ||
+        value === appearance.value ||
+        Date.now() < savingUntil
+    ) {
+        return;
+    }
+
+    appearance.value = value;
+    setCookie('appearance', value);
+    updateTheme(value);
+}
+
 export function useAppearance(): UseAppearanceReturn {
     onMounted(() => {
         systemPrefersDark.value = prefersDark();
@@ -131,11 +157,21 @@ export function useAppearance(): UseAppearanceReturn {
     function updateAppearance(value: Appearance) {
         appearance.value = value;
 
-        // The cookie is the one stored preference (read by the server
-        // for the first paint of every page).
+        // Saved on the account (shared with the other browsers and the
+        // Android app) and in the cookie, for the first paint of every page.
         setCookie('appearance', value);
 
         updateTheme(value);
+
+        savingUntil = Date.now() + 15_000;
+        axios
+            .put('/settings/appearance', { appearance: value })
+            .catch(() => {
+                // Signed out or offline: the cookie keeps it for this browser.
+            })
+            .finally(() => {
+                savingUntil = Date.now() + 1_000;
+            });
     }
 
     return {

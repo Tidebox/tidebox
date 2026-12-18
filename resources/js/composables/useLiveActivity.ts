@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { computed, reactive, ref } from 'vue';
+import { followAccountAppearance } from '@/composables/useAppearance';
 import { clientKey } from '@/lib/clientKey';
 
 /**
@@ -76,6 +77,8 @@ type ActivityAnswer = {
     ended: ActivityRow[];
     seq: number;
     changes: ActivityChanges | null;
+    /** The theme of the account; null when it was never chosen. */
+    appearance?: string | null;
 };
 
 export type ActivityFile = {
@@ -346,6 +349,8 @@ function absorb(answer: ActivityAnswer): void {
 
     cursor = answer.cursor;
     first = false;
+
+    followAccountAppearance(answer.appearance);
 
     const previous = seq.value;
     seq.value = answer.seq;

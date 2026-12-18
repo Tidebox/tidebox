@@ -24,6 +24,8 @@ final class ServerSettings
         'media_timezone' => 'tidebox.media_timezone',
         'trash_retention_days' => 'tidebox.trash_retention_days',
         'versions_keep' => 'tidebox.versions_keep',
+        // Settings > Storage: the space given to Tidebox (bytes).
+        'storage_quota' => 'tidebox.storage_quota',
     ];
 
     public static function apply(): void

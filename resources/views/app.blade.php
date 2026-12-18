@@ -8,8 +8,12 @@
              in public/, generated from resources/brand/icon.svg by
              scripts/generate-icons.mjs. The theme colours match the surface
              colours below, so the status bar blends into the header; the
-             script further down keeps them in step with the chosen theme. --}}
-        <link rel="manifest" href="/manifest.webmanifest">
+             script further down keeps them in step with the chosen theme.
+             Not on public share pages: the app is the owner's, and the share
+             host serves no manifest. --}}
+        @unless (request()->routeIs('share.*') || \App\Http\Middleware\RestrictShareHost::isShareHost(request()))
+            <link rel="manifest" href="/manifest.webmanifest">
+        @endunless
         <meta name="application-name" content="Tidebox">
         <meta name="theme-color" content="#f4fbfb" media="(prefers-color-scheme: light)">
         <meta name="theme-color" content="#0e1415" media="(prefers-color-scheme: dark)">

@@ -20,6 +20,7 @@ return [
     'upload_lost' => 'The bytes of this upload are gone. Start the upload again.',
     'not_found' => 'This upload does not exist or has expired.',
     'too_many_uploads' => 'Too many uploads are open at once (at most :max). Wait for some to finish and try again.',
+    'daily_limit' => 'This upload link has received all it accepts in one day. Try again tomorrow.',
     'checksum_mismatch' => 'The received bytes do not have the announced SHA-256. The upload was discarded; start it again.',
     'precondition_failed' => 'The file was changed or removed on the server since you last saw it. Nothing was overwritten.',
     'not_fully_received' => 'Bytes of this upload are still missing. Continue from offset :offset.',

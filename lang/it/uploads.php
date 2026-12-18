@@ -20,6 +20,7 @@ return [
     'upload_lost' => 'I dati di questo caricamento non ci sono più. Ricomincia il caricamento.',
     'not_found' => 'Questo caricamento non esiste o è scaduto.',
     'too_many_uploads' => 'Ci sono troppi caricamenti aperti contemporaneamente (al massimo :max). Attendi che alcuni finiscano e riprova.',
+    'daily_limit' => 'Questo link di caricamento ha già ricevuto tutto quello che accetta in un giorno. Riprova domani.',
     'checksum_mismatch' => 'I dati ricevuti non hanno lo SHA-256 annunciato. Il caricamento è stato scartato; ricomincialo.',
     'precondition_failed' => 'Il file è stato modificato o rimosso sul server dall\'ultima volta che l\'hai visto. Non è stato sovrascritto nulla.',
     'not_fully_received' => 'Mancano ancora dati di questo caricamento. Continua dall\'offset :offset.',

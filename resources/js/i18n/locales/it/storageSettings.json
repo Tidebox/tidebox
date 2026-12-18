@@ -11,6 +11,24 @@
         "left": "{free} disponibili",
         "barLabel": "Spazio occupato da file, versioni e cestino"
     },
+    "allocation": {
+        "title": "Spazio per Tidebox",
+        "description": "Quanto del disco del server può usare Tidebox. Il resto resta al sistema e alle altre app.",
+        "disk": "Disco del server · {total}",
+        "diskFree": "{free} liberi",
+        "barLabel": "Il disco del server: altri dati, file di Tidebox, il resto dello spazio assegnato a Tidebox",
+        "other": "Sistema e altre app · {size}",
+        "used": "Usato da Tidebox · {size}",
+        "rest": "Ancora disponibile per Tidebox · {size}",
+        "label": "Spazio assegnato",
+        "min": "Almeno {size} (già usati)",
+        "max": "Al massimo {size} (lascia {margin} liberi sul disco)",
+        "save": "Salva",
+        "saved": "Ora Tidebox può usare {size}",
+        "error": "Non è stato possibile cambiare lo spazio. Riprova.",
+        "unit": "GB",
+        "preset": "{n} GB"
+    },
     "kinds": {
         "files": "File",
         "versions": "Versioni precedenti",

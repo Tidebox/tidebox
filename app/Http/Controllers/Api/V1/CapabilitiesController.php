@@ -8,6 +8,8 @@ use App\Models\Share;
 use App\Services\FileChangeLog;
 use App\Services\FileSearch;
 use App\Services\FileTree;
+use App\Services\Ml\MlClient;
+use App\Services\Ml\MlTasks;
 use App\Services\QuickLogin;
 use App\Services\TreeMover;
 use App\Services\UploadSessionService;
@@ -24,7 +26,7 @@ use Illuminate\Support\Facades\Route;
  */
 class CapabilitiesController extends Controller
 {
-    public function __invoke(UploadSessionService $uploads): JsonResponse
+    public function __invoke(UploadSessionService $uploads, MlClient $ml): JsonResponse
     {
         return response()->json([
             'api_version' => MeController::API_VERSION,
@@ -51,6 +53,11 @@ class CapabilitiesController extends Controller
                 'file_media_metadata' => true,
                 // color and icon of folders on every FileItem, POST folders and PATCH files.
                 'folder_appearance' => true,
+                // folders/{id}/children?media=hide: the Files view without photos
+                // and videos, with hidden_media (how many were left out).
+                'files_without_media' => true,
+                // GET|PUT appearance: the theme of the account, shared with the web app.
+                'appearance_sync' => true,
                 // GET app/android/latest and the APK (over-the-air updates of the app).
                 'app_updates' => true,
                 'signed_links' => true,
@@ -61,6 +68,13 @@ class CapabilitiesController extends Controller
                 // GET files/{id}/text (text read in a picture, ML task "ocr"); the
                 // file search (GET search) also matches that text.
                 'picture_text' => true,
+                // People (rev 3): faces grouped by person, ML task "faces". True when
+                // this server can run the task; GET people says whether the owner
+                // switched it on (state ok or off).
+                'people' => $ml->configured() && in_array(MlTasks::FACES, MlTasks::allowed(), true),
+                // Photo cleanup (rev 3): bursts and similar shots with the shot to
+                // keep (GET photos/bursts); needs no ML service.
+                'photo_cleanup' => true,
                 'quick_login' => QuickLogin::enabled(),
                 'webdav' => (bool) config('tidebox.dav.enabled', true) && Route::has('dav'),
             ],

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\V1\AlbumsController;
+use App\Http\Controllers\Api\V1\AppearanceController;
 use App\Http\Controllers\Api\V1\AppUpdatesController;
 use App\Http\Controllers\Api\V1\CapabilitiesController;
 use App\Http\Controllers\Api\V1\ChangesController;
@@ -14,6 +15,8 @@ use App\Http\Controllers\Api\V1\LoginRequestsController;
 use App\Http\Controllers\Api\V1\LookupController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\NotFoundController;
+use App\Http\Controllers\Api\V1\PeopleController;
+use App\Http\Controllers\Api\V1\PhotoCleanupController;
 use App\Http\Controllers\Api\V1\PhotoIntelController;
 use App\Http\Controllers\Api\V1\PhotosController;
 use App\Http\Controllers\Api\V1\SearchController;
@@ -139,12 +142,14 @@ Route::middleware([AuthenticateDevice::class, 'throttle:device-api'])->group(fun
 
     Route::get('changes', ChangesController::class)->name('changes');
 
-    // ── Uploads (chunks and HEADs are in the transfer group above) ──────
+    // The theme of the account (appearance_sync), shared with the web app.
+    Route::get('appearance', [AppearanceController::class, 'show'])->name('appearance.show');
+    Route::put('appearance', [AppearanceController::class, 'update'])->name('appearance.update');
 
-    Route::post('uploads/check', [UploadsController::class, 'check'])->name('uploads.check');
-    Route::post('uploads', [UploadsController::class, 'store'])->name('uploads.store');
+    // ── Uploads (opening, checking, finishing, chunks and HEADs are in the
+    // transfer group below: a camera backup opens one session per photo) ──
+
     Route::get('uploads/{upload}', [UploadsController::class, 'show'])->whereUuid('upload')->name('uploads.show');
-    Route::post('uploads/{upload}/finalize', [UploadsController::class, 'finalize'])->whereUuid('upload')->name('uploads.finalize');
     Route::delete('uploads/{upload}', [UploadsController::class, 'destroy'])->whereUuid('upload')->name('uploads.destroy');
 
     // ── Shares, photos, albums ──────────────────────────────────────────
@@ -162,6 +167,22 @@ Route::middleware([AuthenticateDevice::class, 'throttle:device-api'])->group(fun
     Route::get('photos/auto-albums/{key}/items', [PhotoIntelController::class, 'autoAlbumItems'])
         ->where('key', '[a-z]+_[A-Za-z0-9_\-]+')
         ->name('photos.auto.items');
+
+    // Photo cleanup: bursts and similar shots (trashing goes through files/trash).
+    Route::get('photos/bursts', [PhotoCleanupController::class, 'index'])->name('photos.bursts');
+    Route::post('photos/bursts/dismiss', [PhotoCleanupController::class, 'dismiss'])->name('photos.bursts.dismiss');
+    Route::post('photos/bursts/undismiss', [PhotoCleanupController::class, 'undismiss'])->name('photos.bursts.undismiss');
+
+    // ── People (ML task "faces"; face pictures are in the transfer group) ─
+
+    Route::get('people', [PeopleController::class, 'index'])->name('people');
+    Route::post('people/merge', [PeopleController::class, 'merge'])->name('people.merge');
+    Route::post('people/hide', [PeopleController::class, 'hide'])->name('people.hide');
+    Route::get('people/{person}', [PeopleController::class, 'show'])->whereNumber('person')->name('people.show');
+    Route::patch('people/{person}', [PeopleController::class, 'update'])->whereNumber('person')->name('people.update');
+    Route::get('people/{person}/photos', [PeopleController::class, 'photos'])->whereNumber('person')->name('people.photos');
+    Route::get('people/{person}/faces', [PeopleController::class, 'faces'])->whereNumber('person')->name('people.faces');
+    Route::post('people/{person}/faces/move', [PeopleController::class, 'moveFaces'])->whereNumber('person')->name('people.faces.move');
 
     // ── App updates (the APK itself is in the transfer group below) ─────
 
@@ -196,9 +217,20 @@ Route::middleware([AuthenticateDevice::class, 'throttle:device-transfer'])->grou
         ->whereUuid(['file', 'version'])
         ->name('files.versions.content');
 
+    Route::get('faces/{face}/picture', [PeopleController::class, 'picture'])
+        ->whereNumber('face')
+        ->name('faces.picture');
+
     Route::get('app/android/releases/{versionCode}/apk', [AppUpdatesController::class, 'apk'])
         ->where('versionCode', '[1-9][0-9]{0,9}')
         ->name('app.android.apk');
+
+    // Opening a session per photo is part of a transfer: under the JSON
+    // limit a camera backup of small photos was refused with 429 after
+    // about 60 photos a minute.
+    Route::post('uploads/check', [UploadsController::class, 'check'])->name('uploads.check');
+    Route::post('uploads', [UploadsController::class, 'store'])->name('uploads.store');
+    Route::post('uploads/{upload}/finalize', [UploadsController::class, 'finalize'])->whereUuid('upload')->name('uploads.finalize');
 
     Route::patch('uploads/{upload}', [UploadsController::class, 'append'])
         ->whereUuid('upload')

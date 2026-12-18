@@ -7,6 +7,7 @@ use App\Models\File;
 use App\Models\FileVersion;
 use App\Services\StorageUsage;
 use App\Support\FilePaths;
+use App\Support\StorageAllocation;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -41,6 +42,7 @@ class StorageController extends Controller
                 'trashRetentionDays' => max(0, (int) config('tidebox.trash_retention_days')),
                 'quota' => max(0, (int) config('tidebox.storage_quota')),
             ],
+            'allocation' => StorageAllocation::for($userId),
         ]);
     }
 

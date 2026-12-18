@@ -83,6 +83,8 @@ export type PairingCode = {
     /** tidebox://pair?url=…&code=… */
     link: string;
     server: string;
+    /** This page came through Cloudflare Access: the app cannot pass it. */
+    behind_access: boolean;
     /** data: URI of the QR code image. */
     qr: string;
     expires_at: string;

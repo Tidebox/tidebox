@@ -400,6 +400,10 @@ class UploadSessionService
             return QuotaGuard::run($userId, function () use ($userId, $parentId, $name, $clientMime, $size, $modifiedAt, $policy, $thumbPath, $delta, $scope, $expectedSha, $replaceEtag, $source): UploadSession {
                 $this->assertSessionRoom($userId, $scope);
 
+                if ($scope !== null) {
+                    $this->assertLinkDailyRoom($scope, $size);
+                }
+
                 // The bytes the user's other uploads announced are not in
                 // any file yet, but they will be: they count already.
                 QuotaGuard::assert($userId, $delta + $this->pendingBytes($userId, $scope));
@@ -574,14 +578,18 @@ class UploadSessionService
     /**
      * Give up an upload: its part, any blob no file took and its thumbnail
      * are deleted with the row. A completed session only loses its row; the
-     * file it became is never touched.
+     * file it became is never touched. The row of a visitor's completed
+     * upload stays until tidebox:prune-uploads removes it: it counts towards
+     * the link's daily allowance (assertLinkDailyRoom).
      *
      * @throws UploadRejected 423 while another request works on it
      */
     public function cancel(UploadSession $session): void
     {
         if ($session->isComplete()) {
-            $session->delete();
+            if ($session->share_id === null) {
+                $session->delete();
+            }
 
             return;
         }
@@ -1582,6 +1590,34 @@ class UploadSessionService
             if ($query()->count() >= $max) {
                 throw new UploadRejected(429, 'too_many_uploads', ['max' => $max]);
             }
+        }
+    }
+
+    /**
+     * An upload link takes at most PublicUploadScope::dailyBytes() in any 24
+     * hours, all of its visitors together: a link that leaks cannot fill the
+     * owner's disk overnight. Counts what was announced, finished or not;
+     * an upload that was given up before it finished no longer counts.
+     * Finished sessions of a link are kept for 24 hours whatever the visitor
+     * asks (cancel(), tidebox:prune-uploads), so the window is complete.
+     *
+     * @throws UploadRejected 413 daily_limit
+     */
+    private function assertLinkDailyRoom(PublicUploadScope $scope, int $size): void
+    {
+        $max = PublicUploadScope::dailyBytes();
+
+        if ($max === 0) {
+            return;
+        }
+
+        $taken = (int) UploadSession::query()
+            ->where('share_id', $scope->share->getKey())
+            ->where('created_at', '>', now()->subDay())
+            ->sum('size');
+
+        if ($taken + $size > $max) {
+            throw new UploadRejected(413, 'daily_limit', ['max' => $max]);
         }
     }
 

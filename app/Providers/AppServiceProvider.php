@@ -52,7 +52,9 @@ class AppServiceProvider extends ServiceProvider
      * a link; the limits keyed by the token alone survive a client that keeps
      * changing its address (password guessing from many addresses, a link
      * passed around too widely), at the price of slowing down every visitor
-     * of that one link. Counters live in the default cache store.
+     * of that one link. The limits keyed by the address alone cap what one
+     * client may do across every link at once (a scanner trying tokens, one
+     * address opening many links). Counters live in the default cache store.
      */
     protected function configureRateLimiting(): void
     {
@@ -82,10 +84,14 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('share-unlock', static fn (Request $request): array => [
             Limit::perMinute(5)->by('visitor:'.$visitor($request))->response($unlockRefused),
             Limit::perMinutes(10, 30)->by('token:'.$token($request))->response($unlockRefused),
+            Limit::perMinute(20)->by('ip:'.$request->ip())->response($unlockRefused),
         ]);
 
         // The share page itself, folder navigation included.
-        RateLimiter::for('share-page', static fn (Request $request): Limit => Limit::perMinute(60)->by('visitor:'.$visitor($request)));
+        RateLimiter::for('share-page', static fn (Request $request): array => [
+            Limit::perMinute(60)->by('visitor:'.$visitor($request)),
+            Limit::perMinute(240)->by('ip:'.$request->ip()),
+        ]);
 
         // Inline content (previews, images and thumbnails of a shared folder):
         // many small requests per page, so the limit is per address only.
@@ -94,12 +100,14 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('share-download', static fn (Request $request): array => [
             Limit::perMinute(30)->by('visitor:'.$visitor($request)),
             Limit::perHour(600)->by('token:'.$token($request)),
+            Limit::perMinute(120)->by('ip:'.$request->ip()),
         ]);
 
         // Uploads through an upload link (one request per chunk).
         RateLimiter::for('share-upload', static fn (Request $request): array => [
             Limit::perMinute(300)->by('visitor:'.$visitor($request)),
             Limit::perHour(5000)->by('token:'.$token($request)),
+            Limit::perMinute(600)->by('ip:'.$request->ip()),
         ]);
     }
 

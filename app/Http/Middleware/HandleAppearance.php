@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Support\Appearance;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\View;
@@ -16,14 +17,9 @@ class HandleAppearance
      */
     public function handle(Request $request, Closure $next): Response
     {
-        // The one source of the theme (see app.blade.php): anything but the
-        // three known values falls back to following the system.
-        $appearance = $request->cookie('appearance');
-
-        View::share(
-            'appearance',
-            in_array($appearance, ['light', 'dark', 'system'], true) ? $appearance : 'system',
-        );
+        // The theme of the first paint (see app.blade.php): the account's
+        // choice, else the cookie, else following the system.
+        View::share('appearance', Appearance::resolve($request));
 
         return $next($request);
     }

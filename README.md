@@ -26,8 +26,8 @@ To check the script before running it, download the installer of a
 version and compare it with the `SHA256SUMS` attached to the same release:
 
 ```sh
-curl -fsSL -o install.sh https://tidebox.dev/install/0.2.0.sh
-curl -fsSL https://github.com/tidebox/tidebox/releases/download/v0.2.0/SHA256SUMS | sha256sum -c --ignore-missing
+curl -fsSL -o install.sh https://tidebox.dev/install/0.3.0.sh
+curl -fsSL https://github.com/tidebox/tidebox/releases/download/v0.3.0/SHA256SUMS | sha256sum -c --ignore-missing
 sh install.sh
 ```
 

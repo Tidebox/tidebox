@@ -112,6 +112,7 @@
         "title": "Associa un telefono",
         "description": "Apri l'app Tidebox sul telefono e inquadra questo codice. Funziona una sola volta, per cinque minuti.",
         "qrAlt": "Codice QR di associazione",
+        "behindAccess": "Hai aperto Tidebox da {server}, che è protetto da Cloudflare Access: il browser supera il login, l'app sul telefono no e l'associazione non riuscirà. Apri Tidebox da un indirizzo che il telefono raggiunge senza login (per esempio quello Tailscale del server) e associa il telefono da lì.",
         "expiresIn": "Scade tra {time}",
         "expired": "Il codice è scaduto.",
         "newCode": "Nuovo codice",

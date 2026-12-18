@@ -6,12 +6,14 @@ import { useI18n } from 'vue-i18n';
 import { toast } from 'vue-sonner';
 import { destroyAll } from '@/actions/App/Http/Controllers/FileVersionsController';
 import { destroyVersions } from '@/actions/App/Http/Controllers/Settings/StorageController';
+import { update as updateQuota } from '@/actions/App/Http/Controllers/Settings/StorageQuotaController';
 import Icon from '@/components/Icon.vue';
 import SettingsHeader from '@/components/settings/SettingsHeader.vue';
 import SettingsRow from '@/components/settings/SettingsRow.vue';
 import SettingsSection from '@/components/settings/SettingsSection.vue';
 import { ConfirmDialog } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
     formatBytes,
     formatDateTime,
@@ -55,6 +57,15 @@ const props = defineProps<{
         versionsMinInterval: number;
         trashRetentionDays: number;
         quota: number;
+    };
+    allocation: {
+        quota: number;
+        used: number;
+        diskTotal: number | null;
+        diskFree: number | null;
+        margin: number;
+        min: number;
+        max: number | null;
     };
 }>();
 
@@ -281,6 +292,96 @@ function deleteAllVersions(): void {
         },
     });
 }
+
+// ── Space for Tidebox ───────────────────────────────────────────────────────
+// How much of the server's disk Tidebox may use, in whole GB: at least what
+// is stored, at most what leaves the margin free on the disk.
+const GIB = 1024 ** 3;
+const minGb = computed(() => Math.round(props.allocation.min / GIB));
+const maxGb = computed(() =>
+    props.allocation.max === null
+        ? null
+        : Math.round(props.allocation.max / GIB),
+);
+const clampGb = (value: number): number => {
+    const n = Math.round(Number.isFinite(value) ? value : minGb.value);
+
+    return Math.max(
+        minGb.value,
+        maxGb.value === null ? n : Math.min(maxGb.value, n),
+    );
+};
+const savedGb = computed(() =>
+    props.allocation.quota > 0
+        ? Math.round(props.allocation.quota / GIB)
+        : null,
+);
+const chosenGb = ref(clampGb(savedGb.value ?? minGb.value));
+const quotaBusy = ref(false);
+const quotaChanged = computed(() => chosenGb.value !== savedGb.value);
+const quotaPresets = computed(() =>
+    [50, 100, 200, 500, 1000].filter(
+        (gb) =>
+            gb >= minGb.value && (maxGb.value === null || gb <= maxGb.value),
+    ),
+);
+
+/** The disk bar: other data, Tidebox's files, the rest of its allocation. */
+const diskBar = computed(() => {
+    const total = props.allocation.diskTotal ?? 0;
+
+    if (total <= 0) {
+        return null;
+    }
+
+    const used = props.allocation.used;
+    const free = props.allocation.diskFree ?? 0;
+    const other = Math.max(0, total - free - used);
+    const rest = Math.min(free, Math.max(0, chosenGb.value * GIB - used));
+    const pct = (bytes: number) => (bytes / total) * 100;
+
+    return {
+        other,
+        used,
+        rest,
+        otherPct: pct(other),
+        usedPct: pct(used),
+        restPct: pct(rest),
+    };
+});
+
+function onQuotaInput(event: Event): void {
+    const value = Number((event.target as HTMLInputElement).value);
+
+    if (Number.isFinite(value)) {
+        chosenGb.value = clampGb(value);
+    }
+}
+
+function saveQuota(): void {
+    chosenGb.value = clampGb(chosenGb.value);
+    quotaBusy.value = true;
+    router.visit(updateQuota(), {
+        data: { gb: chosenGb.value },
+        preserveScroll: true,
+        preserveState: true,
+        onSuccess: () => {
+            toast.success(
+                t('storageSettings.allocation.saved', {
+                    size: t('storageSettings.allocation.preset', {
+                        n: chosenGb.value,
+                    }),
+                }),
+            );
+        },
+        onError: () => {
+            toast.error(t('storageSettings.allocation.error'));
+        },
+        onFinish: () => {
+            quotaBusy.value = false;
+        },
+    });
+}
 </script>
 
 <template>
@@ -395,6 +496,160 @@ function deleteAllVersions(): void {
                 <Icon name="info" :size="16" class="mt-px shrink-0" />
                 <span>{{ t('storageSettings.trashNote') }}</span>
             </p>
+        </div>
+    </SettingsSection>
+
+    <!-- Space for Tidebox: how much of the server's disk it may use -->
+    <SettingsSection
+        v-if="diskBar"
+        :title="t('storageSettings.allocation.title')"
+        :description="t('storageSettings.allocation.description')"
+        padded
+        data-storage="allocation"
+    >
+        <div class="grid gap-4">
+            <div
+                class="flex flex-wrap justify-between gap-x-4 gap-y-1 type-body-small text-on-surface-variant tabular-nums"
+            >
+                <span>{{
+                    t('storageSettings.allocation.disk', {
+                        total: formatBytes(allocation.diskTotal),
+                    })
+                }}</span>
+                <span>{{
+                    t('storageSettings.allocation.diskFree', {
+                        free: formatBytes(allocation.diskFree),
+                    })
+                }}</span>
+            </div>
+
+            <div
+                class="flex h-4 gap-1 overflow-hidden rounded-full"
+                role="img"
+                :aria-label="t('storageSettings.allocation.barLabel')"
+            >
+                <div
+                    v-if="diskBar.other > 0"
+                    class="h-full min-w-1.5 rounded-full bg-outline"
+                    :style="{ width: `${diskBar.otherPct}%` }"
+                ></div>
+                <div
+                    class="h-full min-w-1.5 rounded-full bg-primary"
+                    :style="{ width: `${diskBar.usedPct}%` }"
+                ></div>
+                <div
+                    v-if="diskBar.rest > 0"
+                    class="h-full min-w-1.5 rounded-full bg-primary-container transition-[width]"
+                    :style="{ width: `${diskBar.restPct}%` }"
+                ></div>
+                <div
+                    class="h-full min-w-0 flex-1 rounded-full bg-surface-container-highest"
+                ></div>
+            </div>
+
+            <ul
+                class="flex flex-wrap gap-x-5 gap-y-1 type-body-small text-on-surface-variant tabular-nums"
+            >
+                <li class="flex items-center gap-2">
+                    <span class="size-2.5 rounded-full bg-outline"></span>
+                    {{
+                        t('storageSettings.allocation.other', {
+                            size: formatBytes(diskBar.other),
+                        })
+                    }}
+                </li>
+                <li class="flex items-center gap-2">
+                    <span class="size-2.5 rounded-full bg-primary"></span>
+                    {{
+                        t('storageSettings.allocation.used', {
+                            size: formatBytes(diskBar.used),
+                        })
+                    }}
+                </li>
+                <li class="flex items-center gap-2">
+                    <span
+                        class="size-2.5 rounded-full bg-primary-container"
+                    ></span>
+                    {{
+                        t('storageSettings.allocation.rest', {
+                            size: formatBytes(diskBar.rest),
+                        })
+                    }}
+                </li>
+            </ul>
+
+            <div class="flex flex-wrap items-center gap-3">
+                <label
+                    for="storage-quota"
+                    class="type-label-large text-on-surface"
+                    >{{ t('storageSettings.allocation.label') }}</label
+                >
+                <input
+                    id="storage-quota-range"
+                    type="range"
+                    class="min-w-40 flex-1 accent-primary"
+                    :min="minGb"
+                    :max="maxGb ?? minGb * 4"
+                    step="1"
+                    :value="chosenGb"
+                    :aria-label="t('storageSettings.allocation.label')"
+                    @input="onQuotaInput"
+                />
+                <span class="flex items-center gap-2">
+                    <Input
+                        id="storage-quota"
+                        type="number"
+                        class="w-24 tabular-nums"
+                        :min="minGb"
+                        :max="maxGb ?? undefined"
+                        step="1"
+                        :model-value="chosenGb"
+                        @change="onQuotaInput"
+                    />
+                    <span class="type-body-medium text-on-surface">{{
+                        t('storageSettings.allocation.unit')
+                    }}</span>
+                </span>
+            </div>
+            <p
+                class="flex flex-wrap justify-between gap-x-4 type-body-small text-on-surface-variant tabular-nums"
+            >
+                <span>{{
+                    t('storageSettings.allocation.min', {
+                        size: t('storageSettings.allocation.preset', {
+                            n: minGb,
+                        }),
+                    })
+                }}</span>
+                <span v-if="maxGb !== null">{{
+                    t('storageSettings.allocation.max', {
+                        size: t('storageSettings.allocation.preset', {
+                            n: maxGb,
+                        }),
+                        margin: formatBytes(allocation.margin),
+                    })
+                }}</span>
+            </p>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <Button
+                    v-for="gb in quotaPresets"
+                    :key="gb"
+                    variant="outline"
+                    size="sm"
+                    @click="chosenGb = gb"
+                    >{{
+                        t('storageSettings.allocation.preset', { n: gb })
+                    }}</Button
+                >
+                <span class="flex-1"></span>
+                <Button
+                    :disabled="!quotaChanged || quotaBusy"
+                    @click="saveQuota"
+                >
+                    {{ t('storageSettings.allocation.save') }}
+                </Button>
+            </div>
         </div>
     </SettingsSection>
 

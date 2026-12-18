@@ -1,0 +1,32 @@
+# Tidebox preview: public share gateway (OPTIONAL; docs/public-share-gateway.md,
+# "Without nginx"). A user service next to cloudspace-preview: a second PHP
+# built-in server that answers only the share host name's paths, through
+# deploy/preview/share-router.php. The Cloudflare Tunnel sends the share host
+# name (TIDEBOX_SHARE_URL) to 127.0.0.1:8010.
+#
+# Installed BY HAND, as the user that runs the preview:
+#   install -m 644 deploy/preview/cloudspace-preview-share.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload
+#   systemctl --user enable --now cloudspace-preview-share
+#
+# Use the same php binary (and -d options) as cloudspace-preview
+# (systemctl --user cat cloudspace-preview), and the same WorkingDirectory.
+
+[Unit]
+Description=Tidebox preview: public share gateway (share host only)
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/cloudspace
+# Requests are served in parallel: a slow download does not hold up others.
+Environment=PHP_CLI_SERVER_WORKERS=4
+# Who may connect (the tunnel): addresses or CIDR ranges, comma-separated.
+Environment=TIDEBOX_SHARE_GATEWAY_PEERS=127.0.0.1,::1
+# Upload links send chunks of at most 32 MiB (TIDEBOX_UPLOAD_MAX_CHUNK).
+ExecStart=/usr/bin/php -d post_max_size=64M -d upload_max_filesize=64M -d memory_limit=512M -d max_execution_time=0 -S 127.0.0.1:8010 -t public deploy/preview/share-router.php
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

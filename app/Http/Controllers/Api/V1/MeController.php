@@ -25,9 +25,10 @@ class MeController extends Controller
     /**
      * Additive revision of version 1: 1 = pairing, me and quick sign-in;
      * 2 = the file API, uploads with the device token, the changes feed,
-     * shares, albums, device settings and capabilities.
+     * shares, albums, device settings and capabilities; 3 = people and
+     * photo cleanup (bursts).
      */
-    public const API_REVISION = 2;
+    public const API_REVISION = 3;
 
     /** Version of the resumable upload protocol (POST/PATCH /uploads). */
     public const UPLOAD_PROTOCOL_VERSION = 1;

@@ -32,33 +32,50 @@ class FoldersController extends ApiController
         $data = $request->validate([
             'sort' => ['sometimes', 'nullable', 'string', Rule::in(FileSearch::SORTS)],
             'type' => ['sometimes', 'nullable', 'string', Rule::in(['folder', 'file'])],
+            // (files_without_media) media=hide leaves photos and videos out,
+            // as the Files view does; media=only lists just them, newest
+            // capture first (the pictures of one folder).
+            'media' => ['sometimes', 'nullable', 'string', Rule::in(['show', 'hide', 'only'])],
         ]);
 
         $parent = $this->ownedFolder($request, $folder);
         $sort = $data['sort'] ?? 'name';
         $type = $data['type'] ?? null;
-
-        $query = FileItem::select(File::query())
+        $media = $data['media'] ?? 'show';
+        $hideMedia = $media === 'hide';
+        $here = fn () => File::query()
             ->where('user_id', $this->userId($request))
             ->where('parent_id', $parent?->id)
-            ->notTrashed()
+            ->notTrashed();
+
+        $query = FileItem::select($here())
+            ->when($hideMedia, fn ($query) => $query->withoutMedia())
+            ->when($media === 'only', fn ($query) => $query->media())
             ->when($type !== null, fn ($query) => $query->where('type', $type))
             ->when($type === 'folder', fn ($query) => $query->withExists([
                 'children as has_children' => fn ($children) => $children->where('type', 'folder')->where('is_trashed', false),
             ]))
-            ->searchOrder($sort);
+            ->when($media === 'only', fn ($query) => $query->byCaptureDate(), fn ($query) => $query->searchOrder($sort));
 
         [$items, $next] = $this->offsetPage($request, $query, self::PAGE_DEFAULT, self::PAGE_MAX, [
             'folder' => $parent?->id,
             'sort' => $sort,
             'type' => $type,
+            'media' => $media === 'show' ? null : $media,
         ]);
 
-        return response()->json([
+        $body = [
             'folder' => $parent === null ? null : FileItem::from($parent),
             'items' => FileItem::collection($items),
             'next_cursor' => $next,
-        ]);
+        ];
+
+        if ($hideMedia) {
+            // How many photos and videos were left out, directly in this folder.
+            $body['hidden_media'] = $here()->media()->count();
+        }
+
+        return response()->json($body);
     }
 
     /** POST /api/v1/folders {parent_id, name, color?, icon?} */

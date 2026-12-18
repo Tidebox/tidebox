@@ -9,6 +9,86 @@ The Android app has its own changelog in its repository.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-18
+
+### Added
+
+- Settings > Storage > Space for Tidebox: choose how much of the server
+  disk Tidebox may use, in GB, with the disk shown as system and other
+  apps, Tidebox files and the space still available. It cannot go below
+  what is stored or leave less than 10 GB free on the disk; the choice is
+  saved in the database over `TIDEBOX_STORAGE_QUOTA`.
+- The theme (light, dark, system) is saved on the account: the web app
+  and the Android app use the same one, and an open page follows a change
+  made elsewhere within seconds. Mobile API: `GET`/`PUT /api/v1/appearance`
+  (`appearance_sync`).
+- Mobile API: `GET /api/v1/folders/{id}/children?media=hide` lists a
+  folder without its photos and videos and says how many were left out
+  (`hidden_media`), `media=only` lists just them, newest capture first
+  (capability `files_without_media`).
+- The "Pair a phone" dialog warns when Tidebox was opened through
+  Cloudflare Access: the browser passes its sign-in but the phone app
+  cannot, so pairing from that address would fail. It tells you to pair
+  from an address the phone reaches directly, such as the Tailscale one.
+- Mobile API revision 3 (additive, `api_version` stays 1): People and photo
+  cleanup for the Android app. `GET /api/v1/people` and its endpoints list
+  the people found in the photos, their photos and faces, and rename,
+  hide, merge, choose the cover and move faces, as on the web (capability
+  `people`, true when the ML service is configured and the task "faces"
+  is allowed). `GET /api/v1/photos/bursts` lists bursts and similar shots
+  with each shot's measured quality and the one to keep; the app trashes
+  the others with the usual trash endpoints and can keep a group as it is
+  (capability `photo_cleanup`). See docs/mobile-api.md.
+- Upload links take at most 10 GiB in any 24 hours, all visitors together,
+  so a link that leaks cannot fill the disk; the visitor is told to try
+  again tomorrow. New setting `TIDEBOX_PUBLIC_UPLOAD_DAILY_BYTES` (default
+  `10737418240`, `0` = no daily limit).
+- Public share links can be reached from the internet on an instance that
+  runs on `php artisan serve` (no nginx), through a Cloudflare Tunnel:
+  `deploy/preview/share-router.php` puts PHP's built-in server behind the
+  same walls as the nginx share block (only `/s/...` and the files those
+  pages need, the visitor's real address from `CF-Connecting-IP`), with a
+  user service `deploy/preview/cloudspace-preview-share.service`. New
+  setting for it, `TIDEBOX_SHARE_GATEWAY_PEERS` (default `127.0.0.1,::1`).
+  See docs/public-share-gateway.md.
+
+### Changed
+
+- The installer installs one fixed release: the copy published with each
+  version pulls the images of that version from the public registry
+  (`ghcr.io/tidebox/tidebox:X.Y.Z` and `-ml:X.Y.Z`) instead of `latest`,
+  and downloads the smart search model from the public release
+  `clip-xlmr-b32`. `./tidebox update` moves such an installation to the
+  newest release (listed at `https://tidebox.dev/install/latest`), or to
+  the one given (`./tidebox update 0.3.0`); images with any other tag are
+  only pulled again, as before. Run the installer again on an installed
+  folder to get the new `./tidebox` helper.
+- The Files view no longer lists photos and videos: they are in Photos,
+  and folder item counts leave them out. Search, Recent, Starred, WebDAV
+  and the trash still show every file.
+- Public share links also limit what one address does across all links at
+  once: 240 page views, 20 password attempts, 120 downloads and 600 upload
+  chunks a minute, on top of the existing per-link limits.
+- On the public share host, pages are sent with
+  `Strict-Transport-Security` (that host name only) and a
+  Content-Security-Policy that no longer allows the map tile server.
+
+### Fixed
+
+- Mobile API: opening, checking and finalizing uploads count as transfers
+  (1200 a minute), not JSON calls (120): a camera backup of small photos
+  was refused with 429 after about 60 photos a minute and stopped.
+- The "Powered by Tidebox" line under public share pages no longer links
+  to the start page, which is a "not found" page on a dedicated share host
+  and the sign-in form elsewhere.
+- Public share pages no longer link the web-app manifest, which the share
+  host does not serve.
+
+### Security
+
+- Visitors who are not signed in (public share pages, sign-in) no longer
+  receive the server's storage figures, such as the free disk space.
+
 ## [0.2.0] - 2026-12-18
 
 Install with one command (Docker, optional ML service), search photos by
@@ -420,5 +500,6 @@ was built before versioning started and is listed here as one release.
   a strict Content Security Policy, rate limits on sign-in, public shares and
   WebDAV, quota and free-disk limits enforced while streaming.
 
-[Unreleased]: https://github.com/tidebox/tidebox/compare/v0.2.0...main
+[Unreleased]: https://github.com/tidebox/tidebox/compare/v0.3.0...main
+[0.3.0]: https://github.com/tidebox/tidebox/releases/tag/v0.3.0
 [0.2.0]: https://github.com/tidebox/tidebox/releases/tag/v0.2.0

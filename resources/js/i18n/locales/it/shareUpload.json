@@ -41,6 +41,7 @@
         "folder_gone": "Questo link non accetta più file.",
         "forbidden": "Questo link non accetta più file, oppure richiede di nuovo la password.",
         "too_many_uploads": "Troppi file in invio contemporaneamente. Riprova tra qualche minuto.",
+        "daily_limit": "Questo link ha già ricevuto tutto quello che accetta per oggi ({size}). Riprova domani.",
         "too_many_requests": "Troppe richieste. Attendi un minuto e riprova.",
         "network": "Il server non è raggiungibile. Controlla la connessione e riprova.",
         "unreadable": "Non è stato possibile leggere il file. Forse è stato spostato o eliminato sul tuo dispositivo.",

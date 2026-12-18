@@ -81,6 +81,28 @@ class StorageUsage
      */
     public function diskFreeBytes(): ?int
     {
+        $root = $this->localRoot();
+        $free = $root === null ? false : @disk_free_space($root);
+
+        return $free === false ? null : (int) $free;
+    }
+
+    /** Size of the disk that holds the blobs; null on a remote disk. */
+    public function diskTotalBytes(): ?int
+    {
+        $root = $this->localRoot();
+        $total = $root === null ? false : @disk_total_space($root);
+
+        return $total === false ? null : (int) $total;
+    }
+
+    /**
+     * The existing directory to measure the blob disk at, or null when the
+     * blobs are not on a local disk. The root may not exist yet on a fresh
+     * install: the nearest existing parent is on the same filesystem.
+     */
+    private function localRoot(): ?string
+    {
         $disk = (string) config('tidebox.disk', 'local');
         $root = config("filesystems.disks.{$disk}.root");
 
@@ -88,15 +110,11 @@ class StorageUsage
             return null;
         }
 
-        // The root may not exist yet on a fresh install: measure the nearest
-        // existing parent, which is on the same filesystem.
         while (! is_dir($root) && dirname($root) !== $root) {
             $root = dirname($root);
         }
 
-        $free = @disk_free_space($root);
-
-        return $free === false ? null : (int) $free;
+        return $root;
     }
 
     /** What the server keeps free on the disk (tidebox.min_free_disk_bytes). */

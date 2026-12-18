@@ -37,6 +37,10 @@ who want to mount the server from the phone with a third-party app.
 | Everything marked **(app_updates)**: over-the-air updates of the Android app                 | implemented when `features.app_updates` is true (`api_revision` 2)    |
 | Everything marked **(file_media_metadata)**: photo metadata fields on every FileItem of a photo or video | implemented when `features.file_media_metadata` is true (`api_revision` 2) |
 | Everything marked **(folder_appearance)**: a folder's colour and icon                    | implemented when `features.folder_appearance` is true (`api_revision` 2) |
+| Everything marked **(files_without_media)**: `media=hide` / `media=only` on folder listings | implemented when `features.files_without_media` is true (`api_revision` 3) |
+| Everything marked **(appearance_sync)**: `GET` / `PUT /api/v1/appearance` | implemented when `features.appearance_sync` is true (`api_revision` 3) |
+| Everything marked **(people)**: faces grouped by person, names, merges, hidden people      | implemented when `features.people` is true (`api_revision` 3) |
+| Everything marked **(photo_cleanup)**: bursts and similar shots with the shot to keep       | implemented when `features.photo_cleanup` is true (`api_revision` 3) |
 
 The app checks `api_revision` (in `GET /api/v1/capabilities` and in
 `server` of `GET /api/v1/me`) and the `features` map before it uses a rev 2
@@ -188,7 +192,7 @@ that hold for every code:
 | `POST /api/v1/devices/pair`                                                                | 10 per minute and 60 per hour per IP                                                               |
 | `GET /api/v1/capabilities` (rev 2, no token)                                               | 30 per minute per IP                                                                               |
 | Authenticated JSON calls                                                                   | 120 per minute per device                                                                          |
-| Transfers (rev 2): content, thumbnails, previews, version content, upload chunks and HEADs | 1200 per minute per device, counted apart from the JSON calls                                      |
+| Transfers (rev 2): content, thumbnails, previews, version content, upload chunks and HEADs, face pictures (rev 3); opening, checking and finalizing uploads | 1200 per minute per device, counted apart from the JSON calls                                      |
 | Signed links (rev 2)                                                                       | 600 per minute per device the link was made for                                                    |
 | Approve / deny                                                                             | 10 per minute per device (approve and deny together, by secret and by id)                          |
 | Failed authentication                                                                      | after 20 failures in 5 minutes from one IP, every call from it answers 429 until the window passes |
@@ -359,7 +363,7 @@ token; the answer is the same. Nothing in it is specific to an account.
 ```json
 {
     "api_version": 1,
-    "api_revision": 2,
+    "api_revision": 3,
     "server": {
         "name": "Tidebox",
         "version": "0.1.0",
@@ -379,11 +383,15 @@ token; the answer is the same. Nothing in it is specific to an account.
         "photo_metadata": true,
         "file_media_metadata": true,
         "folder_appearance": true,
+        "files_without_media": true,
+        "appearance_sync": true,
         "app_updates": true,
         "signed_links": true,
         "device_settings": true,
         "photo_content_search": true,
         "picture_text": true,
+        "people": true,
+        "photo_cleanup": true,
         "quick_login": true,
         "webdav": true
     },
@@ -448,6 +456,13 @@ token; the answer is the same. Nothing in it is specific to an account.
 - `app_updates` true: the server hands out builds of the Android app, see
   [App updates](#app-updates-app_updates). A server without the flag (or
   with it false) has no such endpoints: the app does not look for updates.
+- `people` true (rev 3): the server can group faces by person (the
+  optional ML service is configured and the task "faces" is allowed), see
+  [People](#people-people). Whether the owner switched the task on is in
+  the `state` of `GET /api/v1/people`: hide People while it is `off`.
+- `photo_cleanup` true (rev 3): bursts and similar shots with the shot to
+  keep, see [Photo cleanup](#photo-cleanup-photo_cleanup). Needs no ML
+  service.
 - `max_file_size` 0 and `storage_quota` 0 mean "no limit of that kind".
   `storage_quota` is the configured per-account quota; the account's own
   usage is in [`GET /api/v1/storage`](#get-apiv1storage-rev-2).
@@ -495,6 +510,19 @@ Rename the device (as shown in Settings > Connections > Devices).
 
 Answers `200 {"device": {...}}` with the shape of `device` in
 `GET /api/v1/me`. Errors: `validation_failed`.
+
+### GET /api/v1/appearance (appearance_sync)
+
+The theme of the account, the same one Settings > Appearance of the web
+app sets: `{"appearance": "system"}`, one of `light`, `dark`, `system`
+(`system`: every device follows its own dark mode setting; also the answer
+when it was never chosen). The web app follows a change at its next
+activity poll; an app follows it by reading this at start, on resume and
+every few seconds while in the foreground.
+
+### PUT /api/v1/appearance (appearance_sync)
+
+Body `{"appearance": "dark"}`; answers like GET. `422` for any other value.
 
 ### GET /api/v1/devices/current/settings (rev 2)
 
@@ -934,6 +962,16 @@ or `file` to list only one kind; `limit` (default 200, most 1000);
 
 With `type=folder` each item also has `has_children` (it holds folders),
 for folder pickers.
+
+**(files_without_media)** `media=hide` leaves photos and videos out (the
+files of the image and video families, the ones `GET photos` lists), the
+way the Files view of the web app does: they are seen in the Photos view.
+The answer then also has `hidden_media`, how many photos and videos are
+directly in the folder (0 when none), so an app can say so and link to
+the gallery of the folder. `media=only` lists just the photos and videos
+of the folder, newest capture first (`sort` is ignored), for that gallery.
+`media=show` (default) lists everything; keep it for folder pickers, sync
+and the system file browser.
 
 Errors: `not_found` (no such folder, or a file id), `trashed` (409: the
 folder is in the trash).
@@ -2123,6 +2161,206 @@ null>"}`; at least one; `invalid_cover` 422 when the file is not in the
 album; `nothing` 422 when neither is sent), answering `200 {"album":
 Album}`. Delete the album (its files stay): `200 {"deleted": 1}`.
 
+## People (people)
+
+Faces found in the photos by the optional ML service (task "faces",
+docs/ml.md), grouped by person, and the owner's corrections. Grouping runs
+on the server as photos are analysed; nothing here changes a file. Person
+ids are integers; face ids are integers.
+
+The owner switches the task on and off in Settings > Intelligence (web).
+While it is off, `GET /api/v1/people` answers `state: "off"` and every
+other People endpoint `409 people_off`; the faces and names stay, so
+switching it on again needs no new analysis.
+
+### The person
+
+```json
+{
+    "id": 12,
+    "name": "Giulia",
+    "hidden": false,
+    "photos": 214,
+    "faces": 230,
+    "cover_face_id": 5512,
+    "cover_url": "/api/v1/faces/5512/picture",
+    "from": "2019-04-02",
+    "to": "2026-12-12"
+}
+```
+
+`name` is null for a person nobody named yet. `photos` and `faces` count
+live photos only (not in the trash). `cover_face_id` is the face chosen
+with `PATCH`, else the sharpest, largest face. `from` / `to` (dates of the
+first and last capture, `null` when unknown) are only in the answers about
+one person.
+
+### GET /api/v1/people (people)
+
+```json
+{ "state": "ok", "people": ["Person"] }
+```
+
+Every person, hidden ones included (`hidden` true: show them only on
+request), named people first, then by photos. People without a name and
+with fewer than 3 photos (strangers in the background) are left out.
+`state` is `ok` or `off` (the owner switched the task off: `people` is
+empty, hide the feature).
+
+### GET /api/v1/people/{id} (people)
+
+`{"person": Person}`. Errors: `not_found`, `people_off`.
+
+### GET /api/v1/people/{id}/photos (people)
+
+The person's photos as photo items (see
+[Photo items](#photo-items-photo_metadata)), newest capture first,
+photos without a capture date last. `limit` (default 120, most 500),
+`cursor`. Answers `{"person": Person, "items": [...], "next_cursor": ...}`.
+
+### GET /api/v1/people/{id}/faces (people)
+
+The person's faces, best first, at most 600:
+
+```json
+{ "faces": [{ "id": 5512, "file_id": "01a24c3e-...", "picture_url": "/api/v1/faces/5512/picture" }] }
+```
+
+`file_id` is the photo the face is in.
+
+### GET /api/v1/faces/{face}/picture (people)
+
+The small square picture of a face (`image/webp`). It
+never changes: `Cache-Control: private, max-age=604800, immutable` and an
+`ETag` (`If-None-Match` answers 304). Counted as a transfer. A face that is
+not the account's is `404 not_found`.
+
+### PATCH /api/v1/people/{id} (people)
+
+```json
+{ "name": "Giulia", "hidden": false, "cover_face_id": 5512 }
+```
+
+Any of the three; at least one (`422 nothing`). `name` null or empty
+removes the name; at most 120 characters (`422 validation_failed`).
+`cover_face_id` must be one of the person's faces (`422 invalid_cover`).
+Answers `{"person": Person}`.
+
+### POST /api/v1/people/hide (people)
+
+`{"people": [12, 15], "hidden": true}` (1 to 500 ids): hides or shows
+several people. Ids that are not the account's are ignored. Answers
+`{"updated": 2}`.
+
+### POST /api/v1/people/merge (people)
+
+`{"into": 12, "people": [15, 31]}` (1 to 500 ids): the faces of the people
+join `into`, which keeps its name, or takes the first name among the
+others when it has none. The others are gone. Answers `{"person": Person}`
+(the merged person). Errors: `not_found` (`into`), `people_off`.
+
+### POST /api/v1/people/{id}/faces/move (people)
+
+`{"faces": [5512, 5530], "to": 15}` moves faces of this person to another
+person; `"to": null` moves them to a new person ("not this person"). At
+most 600 faces; `to` may not be the person itself (`422
+validation_failed`). Faces placed by the owner are never moved again by
+the grouping. Answers:
+
+```json
+{ "person": "Person (where the faces went)", "source": "Person or null" }
+```
+
+`source` is `null` when this person has no face left (it is gone, unless
+it had a name: then it stays, with no photos).
+
+## Photo cleanup (photo_cleanup)
+
+Groups of different shots of one moment, with the measured quality of each
+shot and the one to keep: the "Bursts" and "Similar shots" tabs of the
+web's Duplicates page. The app trashes the shots the owner lets go with
+[`POST /api/v1/files/trash`](#post-apiv1filestrash) (undo with
+`trash/restore`); nothing here deletes a file.
+
+- `bursts`: shots taken in quick succession (each at most 4 seconds after
+  the one before, by the same camera) that look alike. Needs no ML
+  service.
+- `similar`: different shots of one scene taken within 10 minutes (picture
+  vectors of the ML task "clip"). Empty without the ML service.
+
+### GET /api/v1/photos/bursts (photo_cleanup)
+
+Query: `tier` (`bursts`, the default, or `similar`), `limit` (groups per
+page, default 20, most 50), `cursor`. The groups that free the most space
+come first.
+
+```json
+{
+    "tier": "bursts",
+    "total": 12,
+    "groups": [
+        {
+            "key": "bursts:5c1f...",
+            "count": 5,
+            "bytes": 21733120,
+            "suggested": "01a24c3e-1f0b-7c11-9a55-2c0f3a6b8d10",
+            "reasons": ["sharpest"],
+            "items": [
+                {
+                    "...": "photo item",
+                    "quality": { "score": 81, "sharpness": 412.5, "flags": [] },
+                    "notes": [],
+                    "shared": false
+                }
+            ]
+        }
+    ],
+    "next_cursor": null
+}
+```
+
+- `items` are photo items, bursts in the order they were shot, similar
+  shots oldest first (at most 200 per
+  group; `count` is the group's size). `key` names the group in this
+  answer only.
+- `suggested` is the shot to keep. `reasons` say why, as codes for the app
+  to translate: `shared` (visitors reach it through a public link),
+  `starred`, `resolution`, `original` (the others look like copies from a
+  messaging app or "Copy of ..."), `sharpest`, `exposure` (the others are
+  too dark or too bright), `best_quality`, `camera` (it has camera
+  details), `location`, `quality` (larger, less compressed file), `oldest`
+  (nothing else sets it apart).
+- `quality` is null until the server measured the shot (a few minutes
+  after the upload): `score` 0 to 100, `sharpness` (variance of the
+  Laplacian; below 25 is blurry), `flags` among `blurry`, `dark`,
+  `bright`.
+- `notes` are, for the other shots, what each lacks compared with the one
+  suggested (`blurry`, `less_sharp`, `dark`, `bright`,
+  `lower_resolution`, `recompressed`, `messaging`, `copy_name`,
+  `no_location`); show them as hints, ignore codes you do not know.
+- `shared` true: visitors can reach the shot through a public link
+  (itself or a folder above it). Ask before trashing it.
+
+The cursor is an offset: groups change as the owner trashes shots, so
+after a cleanup start again without a cursor. A group the owner keeps
+with two or more shots left is offered again unless it is dismissed (below).
+`tier` other than `bursts` or `similar` is `422 validation_failed`.
+
+### POST /api/v1/photos/bursts/dismiss (photo_cleanup)
+
+`{"tier": "bursts", "ids": ["..."]}` (`tier` optional, default `bursts`;
+1 to 200 ids): keeps the group these shots are in as it is; it is not
+offered again until a shot joins or leaves it. Every id must be a shot of
+one current group of the tier, else `409 group_changed` (reload the
+list). Use it for "keep them all", and after trashing part of a group
+when two or more shots stay. Answers `{"tier": "bursts", "signature":
+"<32 hex>", "ids": [...]}` (the whole group).
+
+### POST /api/v1/photos/bursts/undismiss (photo_cleanup)
+
+`{"tier": "bursts", "signature": "<32 hex>"}`: the undo of dismiss (the
+group is offered again). Answers `{"tier": ..., "signature": ...}`.
+
 ## App updates (app_updates)
 
 The app is installed by hand (sideloaded APK, no store), then keeps itself
@@ -2286,7 +2524,9 @@ curl -s -o tidebox.apk -H "Authorization: Bearer $TOKEN" -H 'Range: bytes=0-' \
 | 422  | `checksum_mismatch`                         | uploads                     | The received bytes do not have the announced `sha256`. The upload was discarded.                        |
 | 422  | `beyond_size`                               | upload chunk                | The chunk goes past `size`. `offset`, `size`.                                                           |
 | 422  | `upload_folder_only`                        | shares                      | `upload` links are for folders.                                                                         |
-| 422  | `invalid_ids` / `invalid_cover` / `nothing` | albums                      | See albums.                                                                                             |
+| 422  | `invalid_ids` / `invalid_cover` / `nothing` | albums, people              | See albums and people.                                                                                  |
+| 409  | `people_off`                                | people (rev 3)              | The owner switched People off in Settings > Intelligence. Hide the feature.                             |
+| 409  | `group_changed`                             | photos/bursts/dismiss       | The shots are not one group any more. Reload the list.                                                  |
 | 423  | `locked`                                    | uploads                     | Another request is writing this upload. Wait a second and `HEAD`.                                       |
 | 429  | `too_many_requests`                         | everywhere                  | `Retry-After`.                                                                                          |
 | 429  | `too_many_uploads`                          | uploads                     | Too many open sessions. `max`.                                                                          |
@@ -2388,6 +2628,19 @@ sessions belong to the account, not the device, and expire on their own.
 | POST           | `/api/v1/albums/{id}/items/remove`              | 2   | token  |
 | GET            | `/api/v1/app/android/latest`                    | 2†  | token  |
 | GET / HEAD     | `/api/v1/app/android/releases/{code}/apk`       | 2†  | token  |
+| GET            | `/api/v1/people`                                | 3‡  | token  |
+| GET / PATCH    | `/api/v1/people/{id}`                           | 3‡  | token  |
+| GET            | `/api/v1/people/{id}/photos`                    | 3‡  | token  |
+| GET            | `/api/v1/people/{id}/faces`                     | 3‡  | token  |
+| POST           | `/api/v1/people/{id}/faces/move`                | 3‡  | token  |
+| POST           | `/api/v1/people/hide`                           | 3‡  | token  |
+| POST           | `/api/v1/people/merge`                          | 3‡  | token  |
+| GET            | `/api/v1/faces/{face}/picture`                  | 3‡  | token  |
+| GET            | `/api/v1/photos/bursts`                         | 3§  | token  |
+| POST           | `/api/v1/photos/bursts/dismiss`                 | 3§  | token  |
+| POST           | `/api/v1/photos/bursts/undismiss`               | 3§  | token  |
 
 \* with `features.photo_metadata` (see Status of this document).
 † with `features.app_updates`.
+‡ with `features.people`.
+§ with `features.photo_cleanup`.

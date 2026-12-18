@@ -10,6 +10,7 @@ use App\Services\Ml\MlClient;
 use App\Services\Ml\MlFaces;
 use App\Services\Ml\MlTasks;
 use App\Services\StorageUsage;
+use App\Support\Appearance;
 use App\Support\Locale;
 use App\Support\Palette;
 use Illuminate\Http\Request;
@@ -221,7 +222,21 @@ class HandleInertiaRequests extends Middleware
      */
     private function storage(?int $userId): array
     {
-        $used = $userId ? File::storageUsed($userId) : 0;
+        // Visitors (public share pages, sign-in) learn nothing about the
+        // server's disks.
+        if ($userId === null) {
+            return [
+                'used' => 0,
+                'formatted' => $this->formatBytes(0),
+                'quota' => 0,
+                'quota_formatted' => null,
+                'percent' => 0,
+                'free' => null,
+                'free_formatted' => null,
+            ];
+        }
+
+        $used = File::storageUsed($userId);
         $quota = max(0, (int) config('tidebox.storage_quota'));
         $free = $this->freeBytes($used, $quota);
 
@@ -276,13 +291,11 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
-     * Resolve the active appearance from the cookie set by the frontend,
-     * falling back to 'system' on first visit.
+     * The active appearance: the account's choice, else the cookie set by
+     * the frontend, else 'system'.
      */
     private function resolveAppearance(Request $request): string
     {
-        $cookie = $request->cookie('appearance');
-
-        return in_array($cookie, ['light', 'dark', 'system'], true) ? $cookie : 'system';
+        return Appearance::resolve($request);
     }
 }

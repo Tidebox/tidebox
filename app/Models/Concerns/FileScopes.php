@@ -75,6 +75,28 @@ trait FileScopes
     }
 
     /**
+     * Everything but gallery media: folders, and files that scopeMedia()
+     * leaves out (no mime type included). The Files view lists these; the
+     * photos and videos live in the Photos view (owner decision
+     * 2026-12-18).
+     */
+    public function scopeWithoutMedia(Builder $query): Builder
+    {
+        $model = $query->getModel();
+        $mime = $model->qualifyColumn('mime_type');
+
+        return $query->where(function (Builder $kept) use ($model, $mime) {
+            $kept->where($model->qualifyColumn('type'), 'folder')
+                ->orWhereNull($mime)
+                ->orWhere(function (Builder $plain) use ($mime) {
+                    foreach (MediaMetadata::mimePrefixes() as $prefix) {
+                        $plain->whereRaw("lower({$mime}) not like ?", [$prefix.'%']);
+                    }
+                });
+        });
+    }
+
+    /**
      * Newest capture first. Rows whose date was not worked out yet (before
      * tidebox:media-scan ran) sort by their modification or creation
      * date instead of piling up at one end; the id breaks ties so the order

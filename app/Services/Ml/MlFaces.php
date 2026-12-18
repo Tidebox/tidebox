@@ -311,6 +311,18 @@ class MlFaces
         $person->forceFill(['hidden' => $hidden])->save();
     }
 
+    /**
+     * Hides or shows several people of a user at once; returns how many.
+     *
+     * @param  list<int>  $people
+     */
+    public function hideMany(int $userId, array $people, bool $hidden): int
+    {
+        return MlPerson::query()->where('user_id', $userId)
+            ->whereIn('id', $people)
+            ->update(['hidden' => $hidden]);
+    }
+
     /** Sets the face that shows the person; false when it is not one of its faces. */
     public function setCover(MlPerson $person, int $faceId): bool
     {

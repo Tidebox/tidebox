@@ -112,6 +112,7 @@
         "title": "Pair a phone",
         "description": "Open the Tidebox app on the phone and scan this code. It works once, for five minutes.",
         "qrAlt": "Pairing QR code",
+        "behindAccess": "You opened Tidebox from {server}, which is behind Cloudflare Access: the browser passes its sign-in, the phone app cannot, so pairing will fail. Open Tidebox from an address the phone reaches without a sign-in (for example the server's Tailscale one) and pair the phone from there.",
         "expiresIn": "Expires in {time}",
         "expired": "The code has expired.",
         "newCode": "New code",

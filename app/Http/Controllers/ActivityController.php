@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\User;
 use App\Services\UploadActivity;
 use App\Services\UploadSource;
+use App\Support\Appearance;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -35,6 +36,10 @@ class ActivityController extends Controller
             is_string($since) && ctype_digit($since) && strlen($since) <= 12 ? (int) $since : null,
             is_string($seq) && ctype_digit($seq) && strlen($seq) <= 18 ? (int) $seq : null,
         );
+
+        // The theme of the account, so an open tab follows a change made in
+        // another browser or in the Android app (null: never chosen).
+        $body['appearance'] = Appearance::of($user);
 
         return response()->json($body, 200, ['Cache-Control' => 'no-store']);
     }
