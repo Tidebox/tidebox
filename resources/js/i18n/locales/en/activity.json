@@ -1,0 +1,63 @@
+{
+    "label": "Activity on your other devices",
+    "pill": {
+        "uploading": "{name} · {percent}",
+        "done": "{n} file from {name} | {n} files from {name}",
+        "problem": "{name}: something went wrong",
+        "more": "+{n}"
+    },
+    "source": {
+        "device": "{name}",
+        "deviceUnknown": "A device",
+        "link": "Upload link: {name}",
+        "linkUnknown": "An upload link",
+        "browser": "{name}",
+        "browserUnknown": "A browser",
+        "otherTab": "Another tab of this browser"
+    },
+    "batch": {
+        "uploading": "Uploading from {name}",
+        "uploaded": "Uploaded from {name}",
+        "uploadingLink": "Upload link: {name}",
+        "progress": "{done} of {total} file, {percent} | {done} of {total} files, {percent}",
+        "stalled": "Paused, waiting for {name}",
+        "speed": "{speed}/s",
+        "summary": "{n} file uploaded to “{folder}” | {n} files uploaded to “{folder}”",
+        "summaryRoot": "{n} file uploaded to Files | {n} files uploaded to Files",
+        "summaryMany": "{n} file uploaded | {n} files uploaded",
+        "summaryFailures": "{done} uploaded, {failed} failed",
+        "allFailed": "The upload failed | {n} uploads failed",
+        "allCancelled": "Cancelled",
+        "openFolder": "Open folder",
+        "showFiles": "Show files",
+        "hideFiles": "Hide files",
+        "moreFiles": "{n} more file not listed | {n} more files not listed",
+        "dismiss": "Dismiss",
+        "in": "in {folder}"
+    },
+    "file": {
+        "progress": "{received} of {size}",
+        "stalled": "Paused at {received} of {size}",
+        "created": "Uploaded",
+        "replaced": "Replaced (the old content is a version now)",
+        "renamed": "Saved under another name",
+        "unchanged": "Already up to date",
+        "skipped": "Skipped, the name exists",
+        "cancelled": "Cancelled",
+        "gone": "Interrupted",
+        "failed": "Failed: {reason}",
+        "error": "Stuck: {reason}"
+    },
+    "reasons": {
+        "checksum_mismatch": "the received bytes do not match the file on the device",
+        "precondition_failed": "the file changed on the server meanwhile",
+        "unknown": "unknown error"
+    },
+    "toast": {
+        "done": "{name} uploaded {n} file | {name} uploaded {n} files",
+        "doneWithFailures": "{name}: {done} uploaded, {failed} failed",
+        "failed": "{name}: the upload failed | {name}: {n} uploads failed",
+        "open": "Open"
+    },
+    "rootFolder": "Files"
+}

@@ -1,0 +1,30 @@
+{
+    "code": "Errore {status}",
+    "title": {
+        "forbidden": "Non hai accesso a questo contenuto",
+        "notFound": "Questa pagina non esiste",
+        "notAllowed": "Qui non funziona così",
+        "tooLarge": "Troppo grande da inviare",
+        "tooManyRequests": "Un attimo di pazienza",
+        "serverError": "Qualcosa è andato storto",
+        "unavailable": "Tidebox si prende una breve pausa",
+        "generic": "Qualcosa è andato storto"
+    },
+    "description": {
+        "forbidden": "Il link potrebbe essere scaduto, oppure l'elemento appartiene a qualcun altro.",
+        "notFound": "Il file o la cartella potrebbero essere stati spostati o eliminati, oppure l'indirizzo è sbagliato.",
+        "notAllowed": "Questo indirizzo non si può aprire in questo modo. Torna indietro e ripeti l'azione dalla pagina.",
+        "tooLarge": "Il server ha rifiutato la richiesta perché è troppo grande. Torna indietro e carica il file dalla pagina File, che invia i file grandi a pezzi.",
+        "tooManyRequests": "Sono arrivate troppe richieste in poco tempo. Attendi un momento e riprova.",
+        "serverError": "Il server ha avuto un problema. I tuoi file sono al sicuro: riprova tra un momento.",
+        "unavailable": "È in corso una manutenzione. Di solito dura meno di un minuto.",
+        "generic": "Non è stato possibile completare la richiesta. Riprova tra un momento."
+    },
+    "actions": {
+        "home": "Torna ai miei file",
+        "signIn": "Accedi",
+        "back": "Torna indietro",
+        "retry": "Riprova"
+    },
+    "autoRetry": "La pagina si ricarica da sola appena Tidebox torna disponibile."
+}

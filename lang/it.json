@@ -1,0 +1,8 @@
+{
+    "Invalid credential format.": "Formato della credenziale non valido.",
+    "Passkey registration session expired. Please try again.": "La sessione di registrazione della passkey è scaduta. Riprova.",
+    "Passkey verification session expired. Please try again.": "La sessione di verifica della passkey è scaduta. Riprova.",
+    "The provided password was incorrect.": "La password inserita non è corretta.",
+    "The provided two factor authentication code was invalid.": "Il codice di autenticazione a due fattori non è valido.",
+    "The provided two factor recovery code was invalid.": "Il codice di recupero non è valido."
+}

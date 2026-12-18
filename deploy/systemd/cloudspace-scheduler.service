@@ -1,0 +1,55 @@
+# Tidebox scheduler: a long-lived "php artisan schedule:work".
+# Installed by deploy/install.sh into /etc/systemd/system.
+#
+# schedule:work starts a separate "schedule:run" every minute without
+# waiting for the previous one, so a long command (fsck, thumbnail backfill)
+# never blocks the other tasks or the heartbeat. A oneshot schedule:run on a
+# timer would. Every scheduled command uses withoutOverlapping and alerts
+# the owner when it fails (App\Support\ScheduleAlerts).
+[Unit]
+Description=Tidebox scheduler
+Documentation=file:///opt/cloudspace/docs/operations.md
+BindsTo=mnt-hdd.mount
+After=mnt-hdd.mount network.target postgresql.service
+Wants=postgresql.service
+OnFailure=cloudspace-alert@%n.service
+StartLimitIntervalSec=600
+StartLimitBurst=10
+
+[Service]
+Type=simple
+User=cloudspace
+Group=cloudspace
+WorkingDirectory=/opt/cloudspace
+Environment=HOME=/var/lib/cloudspace
+Environment=TMPDIR=/mnt/hdd/cloudspace/tmp/php
+ExecStart=/usr/bin/php /opt/cloudspace/artisan schedule:work
+Restart=always
+RestartSec=10
+# The whole cgroup (schedule:run children and the commands they started)
+# is stopped; overlapping mutexes are released on SIGTERM.
+KillMode=control-group
+TimeoutStopSec=60
+
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+# The commands run inside this unit's cgroup (fsck, thumbnail backfill with
+# ffmpeg, trash purge), so it gets more room than the queue worker.
+MemoryMax=1G
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+ReadWritePaths=/opt/cloudspace/storage /opt/cloudspace/bootstrap/cache /mnt/hdd/cloudspace
+ReadWritePaths=-/mnt/backup-usb/cloudspace
+
+[Install]
+WantedBy=multi-user.target

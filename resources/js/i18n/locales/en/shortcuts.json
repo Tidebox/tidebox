@@ -1,0 +1,41 @@
+{
+    "title": "Keyboard shortcuts",
+    "open": "Keyboard shortcuts (?)",
+    "close": "Close",
+    "hint": "Press ? at any time to show this list.",
+    "or": "or",
+    "groups": {
+        "move": "Moving around",
+        "select": "Selecting",
+        "act": "Actions",
+        "preview": "In the preview",
+        "everywhere": "Everywhere"
+    },
+    "items": {
+        "upDown": "Previous / next item",
+        "leftRight": "Previous / next item in the grid",
+        "homeEnd": "First / last item",
+        "toggle": "Select or deselect the item",
+        "extend": "Extend the selection",
+        "selectAll": "Select every item",
+        "clear": "Close the dialog, then clear the selection",
+        "open": "Open the folder or preview the file",
+        "rename": "Rename",
+        "trash": "Move to trash (the message offers Undo)",
+        "previewNav": "Previous / next file",
+        "save": "Save in the editor",
+        "previewClose": "Close the preview",
+        "search": "Search",
+        "help": "Show these shortcuts"
+    },
+    "keys": {
+        "ctrl": "Ctrl",
+        "shift": "Shift",
+        "space": "Space",
+        "enter": "Enter",
+        "esc": "Esc",
+        "home": "Home",
+        "end": "End",
+        "delete": "Delete"
+    }
+}

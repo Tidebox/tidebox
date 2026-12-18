@@ -1,0 +1,41 @@
+{
+    "title": "Scorciatoie da tastiera",
+    "open": "Scorciatoie da tastiera (?)",
+    "close": "Chiudi",
+    "hint": "Premi ? in qualsiasi momento per mostrare questo elenco.",
+    "or": "o",
+    "groups": {
+        "move": "Spostarsi",
+        "select": "Selezionare",
+        "act": "Azioni",
+        "preview": "Nell'anteprima",
+        "everywhere": "Ovunque"
+    },
+    "items": {
+        "upDown": "Elemento precedente / successivo",
+        "leftRight": "Elemento precedente / successivo nella griglia",
+        "homeEnd": "Primo / ultimo elemento",
+        "toggle": "Seleziona o deseleziona l'elemento",
+        "extend": "Estendi la selezione",
+        "selectAll": "Seleziona tutti gli elementi",
+        "clear": "Chiudi la finestra, poi annulla la selezione",
+        "open": "Apri la cartella o mostra l'anteprima del file",
+        "rename": "Rinomina",
+        "trash": "Sposta nel cestino (il messaggio offre Annulla)",
+        "previewNav": "File precedente / successivo",
+        "save": "Salva nell'editor",
+        "previewClose": "Chiudi l'anteprima",
+        "search": "Cerca",
+        "help": "Mostra queste scorciatoie"
+    },
+    "keys": {
+        "ctrl": "Ctrl",
+        "shift": "Maiusc",
+        "space": "Spazio",
+        "enter": "Invio",
+        "esc": "Esc",
+        "home": "Inizio",
+        "end": "Fine",
+        "delete": "Canc"
+    }
+}

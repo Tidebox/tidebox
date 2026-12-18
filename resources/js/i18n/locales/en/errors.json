@@ -1,0 +1,30 @@
+{
+    "code": "Error {status}",
+    "title": {
+        "forbidden": "You don't have access to this",
+        "notFound": "This page doesn't exist",
+        "notAllowed": "That doesn't work here",
+        "tooLarge": "That's too big to send",
+        "tooManyRequests": "Slow down a little",
+        "serverError": "Something went wrong",
+        "unavailable": "Tidebox is taking a short break",
+        "generic": "Something went wrong"
+    },
+    "description": {
+        "forbidden": "The link may be expired, or the item belongs to someone else.",
+        "notFound": "The file or folder may have been moved or deleted, or the address is mistyped.",
+        "notAllowed": "This address can't be opened this way. Go back and try the action again from the page.",
+        "tooLarge": "The server refused the request because it is too large. Go back and upload the file from the Files page, which sends big files in pieces.",
+        "tooManyRequests": "Too many requests arrived in a short time. Wait a moment and try again.",
+        "serverError": "The server ran into a problem. Your files are safe; try again in a moment.",
+        "unavailable": "Maintenance is in progress. It usually takes less than a minute.",
+        "generic": "The request could not be completed. Try again in a moment."
+    },
+    "actions": {
+        "home": "Back to my files",
+        "signIn": "Sign in",
+        "back": "Go back",
+        "retry": "Try again"
+    },
+    "autoRetry": "This page reloads on its own as soon as Tidebox is back."
+}

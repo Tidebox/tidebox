@@ -1,0 +1,55 @@
+{
+    "id": "/",
+    "name": "Tidebox",
+    "short_name": "Tidebox",
+    "description": "Your files, photos and shares on your own server.",
+    "lang": "en",
+    "dir": "ltr",
+    "start_url": "/files",
+    "scope": "/",
+    "display": "standalone",
+    "orientation": "any",
+    "background_color": "#f4fbfb",
+    "theme_color": "#006a71",
+    "categories": [
+        "productivity",
+        "utilities"
+    ],
+    "icons": [
+        {
+            "src": "/icons/icon-192.png",
+            "sizes": "192x192",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "/icons/icon-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "any"
+        },
+        {
+            "src": "/icons/icon-maskable-512.png",
+            "sizes": "512x512",
+            "type": "image/png",
+            "purpose": "maskable"
+        }
+    ],
+    "shortcuts": [
+        {
+            "name": "Files",
+            "url": "/files",
+            "description": "Browse your folders"
+        },
+        {
+            "name": "Photos",
+            "url": "/photos",
+            "description": "Your photo timeline"
+        },
+        {
+            "name": "Recent",
+            "description": "Recently changed files",
+            "url": "/search?sort=newest"
+        }
+    ]
+}

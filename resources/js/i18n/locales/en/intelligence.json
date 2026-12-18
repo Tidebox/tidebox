@@ -1,0 +1,98 @@
+{
+    "nav": "Intelligence",
+    "navHint": "Search, text in photos, faces",
+    "title": "Intelligence",
+    "subtitle": "Photo analysis with the optional ML service: search by content, text in pictures, faces. Everything runs on your server.",
+    "state": {
+        "disabled": "Not set up",
+        "ok": "Running",
+        "unreachable": "Unreachable",
+        "unauthorized": "Token refused",
+        "incompatible": "Incompatible version",
+        "resting": "Resting after repeated errors",
+        "undefined": "Unknown state"
+    },
+    "check": "Check again",
+    "checkOk": "The service is answering",
+    "saveError": "Couldn't save. Try again.",
+    "setup": {
+        "title": "How to turn it on",
+        "step1": "Install the service, in the ml/ folder of Tidebox:",
+        "step2": "Prepare the model, once (about 2 GB to download, a few minutes):",
+        "step3": "Make a secret token and write it, with the address, into Tidebox's .env:",
+        "step4": "Start the service in the same terminal, which knows the token. To keep it running, use systemd or Docker (docs/ml.md).",
+        "step5": "Come back here and press “Check again”. Photos are analysed in the background, a few minutes at a time.",
+        "shell": "Shell",
+        "detected": "detected",
+        "copy": "Copy",
+        "copied": "Copied",
+        "docs": "Docker, systemd and every option are in docs/ml.md.",
+        "docker": {
+            "step1": "On the server, in the install folder (the one with ./tidebox, usually ~/tidebox or /opt/tidebox), turn it on: it downloads the model (about 630 MB, checked) and starts the service.",
+            "step2": "If ./tidebox does not know \"ml\", it comes from an older install: refresh it by running the installer again, which touches neither your files nor your settings, then repeat step 1.",
+            "step3": "Come back here and press \"Check again\". Photos are analysed in the background, a few minutes at a time. To turn it off: ./tidebox ml off.",
+            "docs": "A Docker stack made by hand, without the installer, is set up as in docs/ml.md."
+        }
+    },
+    "tasksTitle": "What to analyse",
+    "tasksHint": "Change your mind any time: switching an analysis off keeps what's already done.",
+    "tasks": {
+        "clip": {
+            "title": "Search by content",
+            "text": "Search photos by what they show (“beach”, “dog”) and find similar shots among duplicates."
+        },
+        "ocr": {
+            "title": "Text in pictures",
+            "text": "Reads the text in screenshots, scans and receipts, so you can search it."
+        },
+        "faces": {
+            "title": "Faces",
+            "text": "Finds faces and groups them by person. Off until you switch it on."
+        }
+    },
+    "taskComing": "Coming in a future update",
+    "taskMissingModels": "Models not downloaded in the service yet",
+    "taskNotAllowed": "Turned off on this installation (TIDEBOX_ML_TASKS)",
+    "pause": "Pause analysis",
+    "pauseHint": "New photos wait in the queue until you resume.",
+    "progressTitle": "Progress",
+    "photos": "No photos to analyse | {n} photo to analyse | {n} photos to analyse",
+    "counts": "{done} analysed · {pending} waiting",
+    "failed": "{n} failed | {n} failed | {n} failed",
+    "reset": {
+        "action": "Analyse again",
+        "title": "Analyse everything again for “{task}”?",
+        "text": "The analyses made so far for this feature are forgotten and every photo goes back in the queue. Your photos are not touched.",
+        "confirm": "Analyse again",
+        "done": "Every photo will be analysed again for “{task}”",
+        "facesNote": "Named and hidden people stay, and their new faces find them again."
+    },
+    "privacy": "Your photos never leave your server: the service runs next to Tidebox and only receives a reduced preview.",
+    "version": "tidebox-ml {version}",
+    "countsWaiting": "{done} analysed · {pending} waiting for the feature to reach the service",
+    "live": {
+        "running": "Running",
+        "updated": "updated at {time}",
+        "paused": "Paused",
+        "done": "All analysed"
+    },
+    "eta": "about {time} to go, at the pace of the last hour",
+    "duration": {
+        "lessMinute": "less than a minute",
+        "minutes": "{n} min",
+        "hoursMinutes": "{h} h {m} min",
+        "hours": "{h} h",
+        "days": "{n} day | {n} days"
+    },
+    "history": {
+        "title": "Photos analysed over time",
+        "ranges": {
+            "day": "24 hours",
+            "week": "7 days",
+            "month": "30 days"
+        },
+        "empty": "No analysis in this period",
+        "summary": "No analysis in this period | {n} analysis in this period | {n} analyses in this period"
+    },
+    "openPeople": "Open People"
+}

@@ -1,0 +1,45 @@
+{
+    "copyTo": "Copia in…",
+    "duplicate": "Duplica",
+    "duplicating": "Duplicazione in corso…",
+    "titleOne": "Copia “{name}”",
+    "titleMany": "Copia {n} elementi",
+    "copyHere": "Copia qui",
+    "beingCopied": "in copia",
+    "duplicateNotice": "È la cartella in cui si trova l'elemento: la copia avrà un nome numerato, come “nome (2)”. | È la cartella in cui si trovano gli elementi: le copie avranno nomi numerati, come “nome (2)”.",
+    "sharedNotice": "“{name}” è condivisa con un link pubblico: ciò che copi qui sarà visibile a chiunque abbia il link.",
+    "hint": {
+        "keep_both": "Mantieni entrambi copia l'elemento con un nome numerato, come “nome (2)”.",
+        "replace": "Sostituisci mette la copia al posto del file esistente. Il contenuto precedente viene conservato come versione precedente del file (a meno che la cronologia delle versioni sia disattivata).",
+        "merge": "Unisci copia il contenuto della cartella dentro quella esistente. Da nessuna delle due cartelle viene tolto nulla."
+    },
+    "summary": {
+        "copied": "1 elemento copiato | {n} elementi copiati",
+        "duplicated": "1 elemento duplicato | {n} elementi duplicati",
+        "replaced": "1 file sostituito | {n} file sostituiti",
+        "merged": "1 cartella unita | {n} cartelle unite",
+        "renamed": "1 rinominato | {n} rinominati",
+        "skipped": "1 saltato | {n} saltati",
+        "nothing": "Non è stato copiato nulla."
+    },
+    "queued": "Questa copia è grande: prosegue in background e l'elenco si aggiorna quando è finita.",
+    "background": {
+        "queued": "Una copia di 1 elemento in “{name}” è in attesa di partire. | Una copia di {n} elementi in “{name}” è in attesa di partire.",
+        "running": "Copia di 1 elemento in “{name}” in corso in background… | Copia di {n} elementi in “{name}” in corso in background…",
+        "waitingHint": "Parte appena il processo in background del server la prende in carico.",
+        "done": "Copia in background in “{name}” completata: {summary}",
+        "failed": "La copia in background in “{name}” non è stata completata. {reason}"
+    },
+    "errors": {
+        "quota": "Non c'è abbastanza spazio libero nel tuo archivio per questa copia. Non è stato copiato nulla.",
+        "no_space": "Il disco non ha abbastanza spazio libero per questa copia. Non è stato copiato nulla.",
+        "copy_failed": "Durante la copia non è stato possibile leggere o scrivere un file. Non è stato copiato nulla.",
+        "store_busy": "Lo spazio di archiviazione è impegnato in una manutenzione. Non è stato copiato nulla: riprova tra qualche minuto.",
+        "storage_unavailable": "Lo spazio di archiviazione non è disponibile in questo momento. Non è stato copiato nulla.",
+        "cycle": "Una cartella non può essere copiata dentro se stessa o dentro una delle sue sottocartelle.",
+        "source_invalid": "Uno degli elementi non esiste più o è nel cestino. Non è stato copiato nulla.",
+        "parent_invalid": "La cartella di destinazione non esiste più o è nel cestino. Non è stato copiato nulla.",
+        "name_conflict": "Un nome è stato occupato durante la copia. Non è stato copiato nulla: riprova.",
+        "network": "Impossibile raggiungere il server. Non è stato copiato nulla."
+    }
+}

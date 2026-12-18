@@ -1,0 +1,61 @@
+{
+    "skipToContent": "Skip to content",
+    "brand": {
+        "tagline": "Self-hosted Storage",
+        "home": "Tidebox, go to your files"
+    },
+    "sidebar": {
+        "label": "Sidebar",
+        "open": "Open menu",
+        "close": "Close menu",
+        "collections": "Collections",
+        "cleanup": "Clean up",
+        "quickAccess": "Quick access",
+        "allStarred": "All starred"
+    },
+    "upload": {
+        "button": "Upload Files"
+    },
+    "search": {
+        "label": "Search files",
+        "placeholder": "Search files…",
+        "filters": "Filters"
+    },
+    "storage": {
+        "label": "Storage",
+        "usedOfQuota": "{used} / {quota}",
+        "freeOnDisk": "{free} free on disk",
+        "almostFull": "Almost full, {free} left",
+        "full": "Storage is full"
+    },
+    "account": {
+        "settings": "Account settings",
+        "logout": "Log out",
+        "menu": "Account",
+        "changeAvatar": "Change avatar"
+    },
+    "toasts": {
+        "label": "Notifications",
+        "shareCreated": "Share link created"
+    },
+    "avatar": {
+        "title": "Your avatar",
+        "description": "Pick an icon and a colour, upload a picture or use one of your photos.",
+        "tabs": {
+            "icon": "Icon",
+            "upload": "Upload",
+            "photos": "From my photos"
+        },
+        "color": "Colour",
+        "defaultColor": "Theme colour",
+        "icon": "Icon",
+        "initial": "Initial of your name",
+        "uploadPick": "Choose a picture",
+        "uploadAnother": "Choose another picture",
+        "uploadHint": "Or drop it here. It is cropped to a square at its centre.",
+        "noPhotos": "No photos with a preview.",
+        "morePhotos": "Show more",
+        "photosFailed": "The photos could not be loaded.",
+        "failed": "The avatar could not be saved."
+    }
+}

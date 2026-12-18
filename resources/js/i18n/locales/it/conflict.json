@@ -1,0 +1,19 @@
+{
+    "titleOne": "“{name}” esiste già",
+    "titleMany": "{n} file esistono già",
+    "descriptionOne": "Nella cartella di destinazione c'è già un elemento con questo nome.",
+    "descriptionMany": "{n} dei {total} file che stai caricando hanno lo stesso nome di elementi già presenti nella cartella di destinazione.",
+    "existing": "Già presente: {details}",
+    "incoming": "In caricamento: {details}",
+    "folder": "una cartella",
+    "andMore": "e altri {n}",
+    "folderNote": "Una cartella ha lo stesso nome di un file che stai caricando: una cartella non viene mai sostituita, il file viene tenuto accanto con un nome numerato. | {n} cartelle hanno lo stesso nome di file che stai caricando: una cartella non viene mai sostituita, quei file vengono tenuti accanto con un nome numerato.",
+    "replace": "Sostituisci",
+    "replaceHint": "I file caricati prendono il posto di quelli esistenti. Il contenuto precedente viene conservato come versione precedente di ogni file (a meno che la cronologia delle versioni sia disattivata).",
+    "keepBoth": "Mantieni entrambi",
+    "keepBothHint": "I file caricati ricevono un nome numerato, come “nome (2).ext”.",
+    "skip": "Salta gli esistenti",
+    "skipHint": "Vengono caricati solo i file con nomi nuovi.",
+    "cancel": "Annulla il caricamento",
+    "cancelHint": "Non viene caricato nulla di questo gruppo."
+}

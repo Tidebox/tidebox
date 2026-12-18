@@ -1,0 +1,278 @@
+/*
+ * Typography for documents rendered from a user's file (Markdown, Word):
+ * the sanitised HTML inside a .cs-prose container. Imported by the viewers
+ * that use it, so it travels in their lazy chunks.
+ *
+ * The container also isolates the content: `contain: paint` clips anything
+ * that would reach outside it and makes it the containing block of any
+ * positioned descendant, as a second fence after the sanitiser.
+ */
+.cs-prose {
+    contain: paint;
+    isolation: isolate;
+    position: relative;
+    color: var(--color-on-surface);
+    font-size: 15px;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+    word-break: normal;
+}
+
+.cs-prose > :first-child {
+    margin-top: 0;
+}
+
+.cs-prose > :last-child {
+    margin-bottom: 0;
+}
+
+.cs-prose :is(p, ul, ol, dl, blockquote, pre, table, figure, details) {
+    margin: 0 0 1em;
+}
+
+.cs-prose :is(h1, h2, h3, h4, h5, h6) {
+    margin: 1.6em 0 0.6em;
+    font-weight: 650;
+    line-height: 1.3;
+    color: var(--color-on-surface);
+}
+
+.cs-prose h1 {
+    font-size: 1.8em;
+    padding-bottom: 0.25em;
+    border-bottom: 1px solid var(--color-outline-variant);
+}
+
+.cs-prose h2 {
+    font-size: 1.45em;
+    padding-bottom: 0.2em;
+    border-bottom: 1px solid var(--color-outline-variant);
+}
+
+.cs-prose h3 {
+    font-size: 1.2em;
+}
+
+.cs-prose h4 {
+    font-size: 1.05em;
+}
+
+.cs-prose :is(h5, h6) {
+    font-size: 0.95em;
+    color: var(--color-on-surface-variant);
+}
+
+.cs-prose a {
+    color: var(--color-primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.cs-prose :is(strong, b) {
+    font-weight: 650;
+}
+
+.cs-prose :is(ul, ol) {
+    padding-left: 1.6em;
+}
+
+.cs-prose ul {
+    list-style: disc;
+}
+
+.cs-prose ol {
+    list-style: decimal;
+}
+
+.cs-prose :is(ul, ol) :is(ul, ol) {
+    margin-bottom: 0;
+}
+
+.cs-prose ul ul {
+    list-style: circle;
+}
+
+.cs-prose li + li {
+    margin-top: 0.25em;
+}
+
+.cs-prose li > p {
+    margin-bottom: 0.4em;
+}
+
+/* Task lists */
+.cs-prose li:has(> .cs-task),
+.cs-prose li:has(> p:first-child > .cs-task:first-child) {
+    list-style: none;
+}
+
+.cs-prose li:has(> .cs-task) {
+    margin-left: -1.4em;
+}
+
+.cs-prose .cs-task {
+    display: inline-block;
+    width: 1em;
+    height: 1em;
+    margin-right: 0.35em;
+    vertical-align: -0.15em;
+    border: 1.5px solid var(--color-outline);
+    border-radius: 3px;
+    background: var(--color-surface-container-lowest);
+}
+
+.cs-prose .cs-task[data-checked='true'] {
+    border-color: var(--color-primary);
+    background-color: var(--color-primary);
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3.5 8.5l3 3 6-7' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+    background-size: 100% 100%;
+}
+
+.cs-prose blockquote {
+    padding: 0.1em 1em;
+    border-left: 3px solid var(--color-outline-variant);
+    color: var(--color-on-surface-variant);
+}
+
+.cs-prose hr {
+    margin: 1.8em 0;
+    border: 0;
+    border-top: 1px solid var(--color-outline-variant);
+}
+
+.cs-prose :is(code, kbd, samp) {
+    font-family:
+        ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas,
+        'Liberation Mono', monospace;
+    font-size: 0.88em;
+}
+
+.cs-prose :not(pre) > code {
+    padding: 0.12em 0.4em;
+    border-radius: 5px;
+    background: var(--color-surface-container-high);
+}
+
+.cs-prose pre {
+    overflow-x: auto;
+    padding: 0.9em 1.1em;
+    border: 1px solid var(--color-outline-variant);
+    border-radius: 10px;
+    background: var(--color-surface-container);
+    line-height: 1.5;
+    tab-size: 4;
+}
+
+.cs-prose pre code {
+    padding: 0;
+    background: none;
+    font-size: 0.85em;
+    white-space: pre;
+}
+
+.cs-prose kbd {
+    padding: 0.1em 0.4em;
+    border: 1px solid var(--color-outline-variant);
+    border-bottom-width: 2px;
+    border-radius: 4px;
+}
+
+.cs-prose table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+    border-collapse: collapse;
+    font-size: 0.93em;
+}
+
+.cs-prose :is(th, td) {
+    padding: 0.4em 0.8em;
+    border: 1px solid var(--color-outline-variant);
+    vertical-align: top;
+}
+
+.cs-prose th {
+    background: var(--color-surface-container);
+    font-weight: 600;
+    text-align: left;
+}
+
+.cs-prose th[align='center'],
+.cs-prose td[align='center'] {
+    text-align: center;
+}
+
+.cs-prose th[align='right'],
+.cs-prose td[align='right'] {
+    text-align: right;
+}
+
+.cs-prose tr:nth-child(even) td {
+    background: var(--color-surface-container-low);
+}
+
+.cs-prose :is(td, th) > p:last-child {
+    margin-bottom: 0;
+}
+
+.cs-prose img {
+    display: inline-block;
+    max-width: 100%;
+    height: auto;
+    border-radius: 6px;
+}
+
+/* An image that is not loaded (remote or relative): its text stands in. */
+.cs-prose img[data-unloaded] {
+    display: none;
+}
+
+.cs-prose .cs-image-link,
+.cs-prose .cs-image-missing {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3em;
+    padding: 0.1em 0.5em;
+    border: 1px dashed var(--color-outline-variant);
+    border-radius: 6px;
+    font-size: 0.9em;
+    color: var(--color-on-surface-variant);
+}
+
+.cs-prose .cs-image-link {
+    color: var(--color-primary);
+}
+
+.cs-prose .cs-image-link::before,
+.cs-prose .cs-image-missing::before {
+    content: '';
+    width: 1em;
+    height: 1em;
+    background: currentColor;
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 21q-.825 0-1.412-.587T3 19V5q0-.825.588-1.412T5 3h14q.825 0 1.413.588T21 5v14q0 .825-.587 1.413T19 21zm1-4h12l-3.75-5-3 4L9 13z'/%3E%3C/svg%3E")
+        center / contain no-repeat;
+}
+
+.cs-prose :is(sup, sub) {
+    font-size: 0.75em;
+    line-height: 0;
+}
+
+.cs-prose details {
+    padding: 0.5em 0.9em;
+    border: 1px solid var(--color-outline-variant);
+    border-radius: 8px;
+}
+
+.cs-prose summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+.cs-prose dt {
+    font-weight: 600;
+}
+
+.cs-prose dd {
+    margin-left: 1.4em;
+}

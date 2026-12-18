@@ -1,0 +1,19 @@
+# Tidebox health check (started every 5 minutes by cloudspace-health.timer).
+# /up through nginx with the APP_URL Host header, the services that must
+# run, the scheduler heartbeat; alerts once per state change; forwards the
+# alerts the application spooled in storage/app/alerts.
+[Unit]
+Description=Tidebox health check
+Documentation=file:///opt/cloudspace/docs/operations.md
+After=network.target
+
+[Service]
+Type=oneshot
+# Root: it reads APP_URL from /opt/cloudspace/.env (mode 600) and calls the
+# root-only host notifier. The script is a root-owned copy of
+# deploy/health.sh made by deploy/install.sh, never the file in
+# /opt/cloudspace, which the cloudspace user can write.
+ExecStart=/usr/local/sbin/cloudspace-health.sh
+StateDirectory=cloudspace-health
+TimeoutStartSec=120
+Nice=5

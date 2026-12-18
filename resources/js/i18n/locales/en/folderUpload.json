@@ -1,0 +1,8 @@
+{
+    "button": "Upload folder",
+    "hint": "Upload a whole folder with its subfolders. Empty subfolders are kept only when you drag the folder onto the page.",
+    "pickedEmpty": "That folder has no files to upload. To create empty folders, drag the folder onto the page instead.",
+    "junkSkipped": "Skipped one system file (.DS_Store, Thumbs.db or desktop.ini). | Skipped {n} system files (.DS_Store, Thumbs.db, desktop.ini).",
+    "reading": "Reading the dropped folders…",
+    "readFailed": "The dropped folders could not be read. Try again, or use Upload folder."
+}

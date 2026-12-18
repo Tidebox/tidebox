@@ -1,0 +1,69 @@
+{
+    "nav": "Spazio",
+    "title": "Spazio",
+    "description": "Guarda come è occupato lo spazio e liberane un po'",
+    "usage": {
+        "title": "Spazio occupato",
+        "used": "occupati",
+        "usedOf": "occupati su {quota}",
+        "percent": "{n}% occupato",
+        "noQuota": "Per il tuo account non è impostato un limite di spazio.",
+        "left": "{free} disponibili",
+        "barLabel": "Spazio occupato da file, versioni e cestino"
+    },
+    "kinds": {
+        "files": "File",
+        "versions": "Versioni precedenti",
+        "trash": "Cestino"
+    },
+    "counts": {
+        "files": "Nessun file | 1 file | {n} file",
+        "versions": "Nessuna versione | 1 versione di 1 file | {n} versioni di {files} file",
+        "trash": "Vuoto | 1 elemento | {n} elementi"
+    },
+    "trashNote": "Le versioni dei file nel cestino sono conteggiate tra le versioni precedenti.",
+    "openTrash": "Apri il cestino",
+    "policy": {
+        "title": "Per quanto tempo vengono conservati",
+        "versionsKeep": "Per ogni file vengono conservate fino a {n} versioni precedenti; quando ne arriva una nuova, la più vecchia viene eliminata.",
+        "versionsOff": "Il versionamento è disattivato: sovrascrivendo un file il contenuto precedente non viene conservato.",
+        "collapse": "I salvataggi dall'editor e da WebDAV a meno di {minutes} minuti l'uno dall'altro vengono conservati come un'unica versione.",
+        "collapseOff": "Ogni salvataggio dall'editor e da WebDAV viene conservato come versione a sé.",
+        "trashDays": "Gli elementi nel cestino vengono eliminati definitivamente dopo {n} giorni.",
+        "trashKeep": "Gli elementi restano nel cestino finché non lo svuoti.",
+        "quota": "Il tuo limite di spazio è {quota}. Le versioni precedenti e il cestino contano nel limite.",
+        "labels": {
+            "versions": "Cronologia versioni",
+            "collapse": "Salvataggi da editor e WebDAV",
+            "trash": "Cestino",
+            "quota": "Limite di spazio"
+        }
+    },
+    "top": {
+        "title": "Cronologia versioni più grande",
+        "description": "I file le cui versioni precedenti occupano più spazio.",
+        "empty": "Nessun file ha versioni precedenti.",
+        "versions": "1 versione | {n} versioni",
+        "root": "I miei file",
+        "inTrash": "Nel cestino",
+        "open": "Mostra “{name}”",
+        "deleteVersions": "Elimina le versioni di “{name}”",
+        "deleted": "Nessuna versione eliminata | Una versione di “{name}” eliminata. | {n} versioni di “{name}” eliminate.",
+        "error": "Non è stato possibile eliminare le versioni. Riprova tra un momento.",
+        "confirmTitle": "Eliminare tutte le versioni di “{name}”?",
+        "confirmText": "Nessuna versione | L'unica versione precedente ({size}) viene eliminata definitivamente. Il contenuto attuale resta. | {n} versioni precedenti ({size}) vengono eliminate definitivamente. Il contenuto attuale resta."
+    },
+    "deleteAll": {
+        "description": "Libera lo spazio occupato dalle versioni precedenti di tutti i tuoi file. Il contenuto attuale di ogni file resta.",
+        "button": "Elimina tutte le versioni",
+        "confirmTitle": "Eliminare tutte le versioni precedenti?",
+        "confirmText": "Nessuna versione | L'unica versione precedente ({size}) viene eliminata definitivamente. L'operazione non si può annullare. | {n} versioni di {files} file ({size}) vengono eliminate definitivamente. L'operazione non si può annullare.",
+        "confirm": "Elimina tutte le versioni",
+        "deleting": "Eliminazione…",
+        "done": "Nessuna versione da eliminare. | Una versione eliminata. | {n} versioni eliminate.",
+        "error": "Non è stato possibile eliminare le versioni. Riprova tra un momento."
+    },
+    "cleanup": {
+        "title": "Libera spazio"
+    }
+}

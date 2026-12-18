@@ -1,0 +1,20 @@
+{
+    "cancel": "Annulla",
+    "create": "Crea",
+    "delete": "Elimina",
+    "download": "Scarica",
+    "upload": "Carica",
+    "save": "Salva",
+    "close": "Chiudi",
+    "done": "Fatto",
+    "rename": "Rinomina",
+    "share": "Condividi",
+    "restore": "Ripristina",
+    "loading": "Caricamento…",
+    "error": "Qualcosa è andato storto",
+    "name": "Nome",
+    "size": "Dimensione",
+    "modified": "Modificato",
+    "actions": "Azioni",
+    "back": "Indietro"
+}

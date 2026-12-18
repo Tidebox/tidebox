@@ -1,0 +1,8 @@
+{
+    "button": "Carica cartella",
+    "hint": "Carica un'intera cartella con le sue sottocartelle. Le sottocartelle vuote vengono mantenute solo trascinando la cartella sulla pagina.",
+    "pickedEmpty": "Quella cartella non contiene file da caricare. Per creare cartelle vuote, trascina invece la cartella sulla pagina.",
+    "junkSkipped": "Saltato un file di sistema (.DS_Store, Thumbs.db o desktop.ini). | Saltati {n} file di sistema (.DS_Store, Thumbs.db, desktop.ini).",
+    "reading": "Lettura delle cartelle trascinate…",
+    "readFailed": "Non è stato possibile leggere le cartelle trascinate. Riprova, oppure usa Carica cartella."
+}

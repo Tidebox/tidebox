@@ -1,0 +1,122 @@
+{
+    "nav": "Backup",
+    "title": "Backup",
+    "description": "Copie del database, copia dei tuoi file fuori dal server e controllo di integrità, in un unico posto.",
+    "alert": {
+        "failed": "L'ultimo backup non è riuscito",
+        "stale": "I backup non sono aggiornati",
+        "failedHint": "Il riquadro rosso qui sotto dice quale parte non è riuscita. Finché non è risolto, un guasto del disco potrebbe far perdere le modifiche recenti.",
+        "staleHint": "Una parte del backup non viene eseguita da un po'. I riquadri qui sotto dicono quale.",
+        "chipFailed": "Backup non riuscito",
+        "chipStale": "Backup in ritardo"
+    },
+    "hero": {
+        "ok": "I backup sono aggiornati",
+        "attention": "Una parte va controllata",
+        "attentionHint": "I backup vengono eseguiti, ma una delle parti qui sotto non è in ordine."
+    },
+    "status": {
+        "title": "Parti del backup",
+        "dump": {
+            "title": "Copia del database",
+            "ok": "Ultima copia {when}",
+            "failed": "L'ultima copia non è riuscita {when}",
+            "stale": "Ultima copia riuscita {when}, più vecchia di {hours} ore",
+            "never": "Nessuna copia per ora. Avviane una adesso, oppure attendi quella notturna delle 01:30.",
+            "lastOk": "Ultima copia riuscita: {when}",
+            "noneOk": "Non c'è ancora nessuna copia riuscita.",
+            "detail": "Nessuna copia sul server | Una copia sul server, {size} | {n} copie sul server, {size} in totale"
+        },
+        "external": {
+            "title": "Copia fuori dal server",
+            "ok": "Ultima esecuzione riuscita {when}",
+            "stale": "Ultima esecuzione riuscita {when}, più vecchia di {hours} ore",
+            "missing": "Il backup del server non ha ancora segnalato un'esecuzione riuscita.",
+            "unconfigured": "Non monitorata. Imposta TIDEBOX_BACKUP_EXTERNAL_MARKER sul file che il job restic aggiorna dopo ogni esecuzione riuscita.",
+            "marker": "File di controllo: {path}"
+        },
+        "check": {
+            "title": "Controllo di integrità",
+            "ok": "Nessun problema trovato {when}",
+            "problems": "File mancanti o danneggiati trovati {when} | Un file mancante o danneggiato trovato {when} | {n} file mancanti o danneggiati trovati {when}",
+            "problemsHint": "Esegui php artisan tidebox:fsck sul server per l'elenco, e ripristina i file dalla copia fuori dal server.",
+            "error": "L'ultimo controllo non è terminato ({when})",
+            "never": "Nessun controllo per ora. Viene eseguito ogni domenica alle 05:00 (tidebox:fsck).",
+            "overdue": "Ultimo controllo {when}, più di una settimana fa",
+            "detail": "{files} file e {versions} versioni controllati",
+            "checksums": "contenuti verificati con i checksum"
+        },
+        "states": {
+            "ok": "OK",
+            "failed": "Non riuscito",
+            "stale": "In ritardo",
+            "never": "Mai eseguito",
+            "missing": "Nessun segnale",
+            "unconfigured": "Non configurato",
+            "problems": "Problemi",
+            "error": "Errore",
+            "overdue": "In ritardo"
+        }
+    },
+    "run": {
+        "button": "Esegui backup ora",
+        "running": "Backup in corso…",
+        "hint": "Copia subito il database. Richiede pochi secondi; i tuoi file non vengono copiati.",
+        "done": "Database salvato ({size})",
+        "unsupported": "Questo database non può essere copiato da qui: solo PostgreSQL e i file SQLite."
+    },
+    "errors": {
+        "busy": "È già in corso un altro backup. Riprova tra un minuto.",
+        "unsupported": "Questo database non può essere copiato da qui.",
+        "dump_failed": "La copia del database non è riuscita. Lo stato qui sopra mostra l'errore.",
+        "write_failed": "Non è possibile scrivere nella cartella dei backup. Lo stato qui sopra mostra l'errore.",
+        "delete_failed": "Non è stato possibile eliminare la copia.",
+        "generic": "Qualcosa è andato storto. Riprova."
+    },
+    "coverage": {
+        "title": "Cosa viene salvato e dove",
+        "dumpHas": "La copia del database contiene account, cartelle, nomi e dettagli dei file, cronologia delle versioni, cestino, condivisioni, password per le app e dispositivi.",
+        "dumpLacks": "Il contenuto dei file non è nella copia del database. Si trova nell'archivio dei file, che il backup del server fuori dalla macchina (restic) deve copiare.",
+        "paths": "Il backup del server deve includere queste due cartelle:",
+        "blobs": "Contenuto dei file (archivio dei file)",
+        "backups": "Copie del database e file di stato",
+        "thumbs": "Miniature (facoltativo: possono essere rigenerate)",
+        "noLocal": "L'archivio dei file non è su un disco locale (disco \"{disk}\"): fanne il backup con gli strumenti del suo fornitore.",
+        "appKey": "Conserva l'APP_KEY del file .env nel tuo gestore di password: senza di essa i campi cifrati della copia (come i segreti dell'autenticazione a due fattori) non sono leggibili. I passaggi del ripristino sono in docs/RESTORE.md.",
+        "copy": "Copia percorso",
+        "copied": "Copiato",
+        "files": "Contenuto dei file",
+        "appKeyTitle": "Chiave di cifratura (APP_KEY)",
+        "pathsTitle": "Cartelle per il backup del server"
+    },
+    "list": {
+        "title": "Copie del database",
+        "keep": "Vengono conservate le {keep} copie più recenti; quelle più vecchie vengono eliminate dopo ogni backup.",
+        "keepAll": "Ogni copia viene conservata finché non la elimini.",
+        "empty": "Nessuna copia per ora.",
+        "emptyHint": "Il server esegue un backup ogni notte alle 01:30 e prima di ogni aggiornamento. Puoi anche avviarne uno adesso.",
+        "rows": "{files} file e cartelle, {versions} versioni, {shares} condivisioni",
+        "download": "Scarica {name}",
+        "delete": "Elimina {name}",
+        "labels": {
+            "manual": "manuale",
+            "predeploy": "prima dell'aggiornamento"
+        }
+    },
+    "delete": {
+        "title": "Eliminare questa copia?",
+        "description": "{name} viene rimossa dal server. Le copie già fatte dal backup fuori dal server non vengono toccate.",
+        "confirm": "Elimina",
+        "deleting": "Eliminazione…",
+        "done": "Copia eliminata"
+    },
+    "password": {
+        "title": "Conferma la password",
+        "description": "Una copia contiene l'intero database. Conferma la password per scaricarla.",
+        "label": "Password",
+        "confirm": "Conferma e scarica",
+        "confirming": "Conferma in corso…",
+        "wrong": "La password non è corretta.",
+        "error": "Non è stato possibile confermare la password. Riprova."
+    }
+}

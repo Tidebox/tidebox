@@ -1,0 +1,1127 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+/* Dark mode has one switch: the `dark` class on <html>. It is set before the
+   first paint by the inline script in app.blade.php from the `appearance`
+   cookie (light / dark / system, system following prefers-color-scheme)
+   and kept in step by composables/useAppearance.ts. Every token below and
+   every `dark:` utility follows that class; nothing reads the media query
+   directly. See docs/design-system.md. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Material Symbols Outlined, self-hosted from @fontsource-variable (no request
+   to Google Fonts). The "fill" file is the variable font with the FILL and
+   wght axes, the two the UI uses; GRAD and opsz in font-variation-settings
+   are ignored. Declared here instead of importing the package's fill.css so
+   that font-display is "block": while the font loads an icon stays blank
+   instead of flashing its ligature name ("delete_forever") as text. */
+@font-face {
+    font-family: 'Material Symbols Outlined Variable';
+    font-style: normal;
+    font-weight: 100 700;
+    font-display: block;
+    src: url('../../node_modules/@fontsource-variable/material-symbols-outlined/files/material-symbols-outlined-latin-fill-normal.woff2')
+        format('woff2-variations'),
+        url('../../node_modules/@fontsource-variable/material-symbols-outlined/files/material-symbols-outlined-latin-fill-normal.woff2')
+        format('woff2');
+}
+
+/* Outfit (SIL OFL 1.1, resources/fonts/outfit/OFL.txt), the title face of
+   the Android app. Self-hosted: the variable font from the Android repo,
+   subset to Latin and compressed to woff2 (35 KB, wght 100-900). */
+@font-face {
+    font-family: 'Outfit';
+    font-style: normal;
+    font-weight: 100 900;
+    font-display: swap;
+    src: url('../fonts/outfit/outfit-variable-latin.woff2') format('woff2-variations'),
+        url('../fonts/outfit/outfit-variable-latin.woff2') format('woff2');
+}
+
+/* ─── Tidebox design tokens ─────────────────────────────────────────────
+   Material 3 colour roles, the same values as the Android app's fallback
+   scheme (cloudspace-android ui/theme/Theme.kt): lagoon teal primary,
+   teal-grey secondary, warm amber tertiary, on the Material tone scale
+   (light: roles at tone 40, containers 90, on-containers 10; dark: roles 80,
+   on-roles 20, containers 30, on-containers 90). Error is the Material
+   baseline. Success and warning are Tidebox additions built the same
+   way (success: green hue 142; warning: the tertiary amber).
+
+   Contrast of every text/surface pair in use is in docs/design-system.md.
+   Pages use the Tailwind utilities generated in @theme below
+   (bg-surface-container-high, text-on-surface-variant, ...), never these
+   variables' hex values. */
+
+:root {
+    color-scheme: light;
+
+    /* Primary */
+    --cs-primary: #006a71;
+    --cs-on-primary: #ffffff;
+    --cs-primary-container: #9df0f8;
+    --cs-on-primary-container: #002022;
+    --cs-inverse-primary: #81d4dc;
+    --cs-surface-tint: #006a71;
+    --cs-primary-fixed: #9df0f8;
+    --cs-primary-fixed-dim: #81d4dc;
+    --cs-on-primary-fixed: #002022;
+    --cs-on-primary-fixed-variant: #004f54;
+
+    /* Secondary */
+    --cs-secondary: #4a6365;
+    --cs-on-secondary: #ffffff;
+    --cs-secondary-container: #cce8ea;
+    --cs-on-secondary-container: #051f21;
+    --cs-secondary-fixed: #cce8ea;
+    --cs-secondary-fixed-dim: #b0ccce;
+    --cs-on-secondary-fixed: #051f21;
+    --cs-on-secondary-fixed-variant: #324b4d;
+
+    /* Tertiary */
+    --cs-tertiary: #835414;
+    --cs-on-tertiary: #ffffff;
+    --cs-tertiary-container: #ffddb7;
+    --cs-on-tertiary-container: #2a1700;
+    --cs-tertiary-fixed: #ffddb7;
+    --cs-tertiary-fixed-dim: #f9ba6e;
+    --cs-on-tertiary-fixed: #2a1700;
+    --cs-on-tertiary-fixed-variant: #653e00;
+
+    /* Error */
+    --cs-error: #ba1a1a;
+    --cs-on-error: #ffffff;
+    --cs-error-container: #ffdad6;
+    --cs-on-error-container: #93000a;
+
+    /* Success (Tidebox addition) */
+    --cs-success: #366a34;
+    --cs-on-success: #ffffff;
+    --cs-success-container: #b7f1ae;
+    --cs-on-success-container: #002204;
+
+    /* Warning (Tidebox addition, the tertiary amber) */
+    --cs-warning: #835414;
+    --cs-on-warning: #ffffff;
+    --cs-warning-container: #ffddb7;
+    --cs-on-warning-container: #2a1700;
+
+    /* Surfaces */
+    --cs-background: #f4fbfb;
+    --cs-on-background: #161d1d;
+    --cs-surface: #f4fbfb;
+    --cs-surface-dim: #d5dbdb;
+    --cs-surface-bright: #f4fbfb;
+    --cs-surface-variant: #dae4e5;
+    --cs-on-surface: #161d1d;
+    --cs-on-surface-variant: #3f4949;
+    --cs-surface-container-lowest: #ffffff;
+    /* Fixed colours of the theme previews in Settings > Appearance (the
+       light and dark surfaces, whatever theme is on): never redefined in
+       the dark block. */
+    --cs-theme-preview-light-bg: #f5fafb;
+    --cs-theme-preview-light-card: #dde4e4;
+    --cs-theme-preview-dark-bg: #090f10;
+    --cs-theme-preview-dark-card: #303636;
+    --cs-surface-container-low: #eff5f5;
+    --cs-surface-container: #e9efef;
+    --cs-surface-container-high: #e3e9e9;
+    --cs-surface-container-highest: #dde4e4;
+    --cs-inverse-surface: #2b3232;
+    --cs-inverse-on-surface: #ecf2f2;
+
+    /* Lines, scrim, shadow */
+    --cs-outline: #6f7979;
+    --cs-outline-variant: #bec8c9;
+    --cs-scrim: #000000;
+    --cs-shadow: #000000;
+
+    /* How much of the scrim colour covers the page behind a modal:
+       Material's 32 % in light; 56 % in dark, where 32 % of black over
+       near-black surfaces does not set a dialog apart. */
+    --cs-scrim-amount: 32%;
+
+    /* State layers: the on-colour of a component laid over it at these
+       opacities (see the state-layer utility below). */
+    --cs-state-hover: 0.08;
+    --cs-state-focus: 0.1;
+    --cs-state-pressed: 0.1;
+    --cs-state-dragged: 0.16;
+
+    /* Elevation (Material levels 1-5). Dark mode keeps the same shadows:
+       there, height reads mostly from the lighter container colour. */
+    --cs-elevation-0: none;
+    --cs-elevation-1: 0 1px 2px 0 rgb(0 0 0 / 0.3), 0 1px 3px 1px rgb(0 0 0 / 0.15);
+    --cs-elevation-2: 0 1px 2px 0 rgb(0 0 0 / 0.3), 0 2px 6px 2px rgb(0 0 0 / 0.15);
+    --cs-elevation-3: 0 1px 3px 0 rgb(0 0 0 / 0.3), 0 4px 8px 3px rgb(0 0 0 / 0.15);
+    --cs-elevation-4: 0 2px 3px 0 rgb(0 0 0 / 0.3), 0 6px 10px 4px rgb(0 0 0 / 0.15);
+    --cs-elevation-5: 0 4px 4px 0 rgb(0 0 0 / 0.3), 0 8px 12px 6px rgb(0 0 0 / 0.15);
+
+    /* Shapes: the Android app's expressive scale (Theme.kt ExpressiveShapes),
+       plus the 28 px dialog corner. */
+    --cs-shape-extra-small: 6px;
+    --cs-shape-small: 10px;
+    --cs-shape-medium: 16px;
+    --cs-shape-large: 24px;
+    --cs-shape-dialog: 28px;
+    --cs-shape-extra-large: 32px;
+
+    /* Motion: Material 3 durations and easings, and the CSS approximations
+       of the Expressive springs the Android app runs (MotionScheme.expressive).
+       "Spatial" curves overshoot a little: use them for things that move or
+       grow (a dialog opening, a sheet sliding in). "Effects" curves do not:
+       use them for colour and opacity. */
+    --cs-duration-short1: 50ms;
+    --cs-duration-short2: 100ms;
+    --cs-duration-short3: 150ms;
+    --cs-duration-short4: 200ms;
+    --cs-duration-medium1: 250ms;
+    --cs-duration-medium2: 300ms;
+    --cs-duration-medium3: 350ms;
+    --cs-duration-medium4: 400ms;
+    --cs-duration-long1: 450ms;
+    --cs-duration-long2: 500ms;
+    --cs-ease-standard: cubic-bezier(0.2, 0, 0, 1);
+    --cs-ease-standard-decelerate: cubic-bezier(0, 0, 0, 1);
+    --cs-ease-standard-accelerate: cubic-bezier(0.3, 0, 1, 1);
+    --cs-ease-emphasized-decelerate: cubic-bezier(0.05, 0.7, 0.1, 1);
+    --cs-ease-emphasized-accelerate: cubic-bezier(0.3, 0, 0.8, 0.15);
+    --cs-ease-spatial-fast: cubic-bezier(0.42, 1.67, 0.21, 0.9);
+    --cs-ease-spatial: cubic-bezier(0.38, 1.21, 0.22, 1);
+    --cs-ease-effects-fast: cubic-bezier(0.31, 0.94, 0.34, 1);
+    --cs-ease-effects: cubic-bezier(0.34, 0.8, 0.34, 1);
+
+    /* Focus ring: 2 px primary outline, 2 px away from the component. */
+    --cs-focus-ring-width: 2px;
+    --cs-focus-ring-offset: 2px;
+    --cs-focus-ring-color: var(--cs-primary);
+
+    /* Folder colours (files.color, App\Support\FolderAppearance): tone 40
+       on light surfaces, tone 80 on dark ones, at least 3:1 against every
+       surface container as graphics need. Names only cross the wire. */
+    --cs-folder-red: #c62828;
+    --cs-folder-orange: #b25500;
+    --cs-folder-amber: #8a6a00;
+    --cs-folder-green: #2e7d32;
+    --cs-folder-teal: #00695c;
+    --cs-folder-blue: #1f5fbf;
+    --cs-folder-indigo: #4a54b8;
+    --cs-folder-purple: #7a3da6;
+    --cs-folder-pink: #a8316b;
+    --cs-folder-grey: #5b6464;
+
+    /* The shadcn-vue variable names, for code (or a future `shadcn-vue add`)
+       that reads them directly. They are aliases of the roles above; the
+       Tailwind colours of the same names are mapped in @theme. Defined on
+       :root, so the `dark` class must stay on <html>. */
+    --background: var(--cs-surface);
+    --foreground: var(--cs-on-surface);
+    --card: var(--cs-surface-container-low);
+    --card-foreground: var(--cs-on-surface);
+    --popover: var(--cs-surface-container);
+    --popover-foreground: var(--cs-on-surface);
+    --primary: var(--cs-primary);
+    --primary-foreground: var(--cs-on-primary);
+    --secondary: var(--cs-secondary-container);
+    --secondary-foreground: var(--cs-on-secondary-container);
+    --muted: var(--cs-surface-container-highest);
+    --muted-foreground: var(--cs-on-surface-variant);
+    --accent: var(--cs-surface-container-high);
+    --accent-foreground: var(--cs-on-surface);
+    --destructive: var(--cs-error);
+    --destructive-foreground: var(--cs-on-error);
+    --border: var(--cs-outline-variant);
+    --input: var(--cs-outline);
+    --ring: var(--cs-primary);
+    --radius: 12px;
+}
+
+.dark {
+    color-scheme: dark;
+
+    /* Primary */
+    --cs-primary: #81d4dc;
+    --cs-on-primary: #00363a;
+    --cs-primary-container: #004f54;
+    --cs-on-primary-container: #9df0f8;
+    --cs-inverse-primary: #006a71;
+    --cs-surface-tint: #81d4dc;
+
+    /* Secondary */
+    --cs-secondary: #b0ccce;
+    --cs-on-secondary: #1b3437;
+    --cs-secondary-container: #324b4d;
+    --cs-on-secondary-container: #cce8ea;
+
+    /* Tertiary */
+    --cs-tertiary: #f9ba6e;
+    --cs-on-tertiary: #472a00;
+    --cs-tertiary-container: #653e00;
+    --cs-on-tertiary-container: #ffddb7;
+
+    /* Error */
+    --cs-error: #ffb4ab;
+    --cs-on-error: #690005;
+    --cs-error-container: #93000a;
+    --cs-on-error-container: #ffdad6;
+
+    /* Success */
+    --cs-success: #9cd594;
+    --cs-on-success: #01390a;
+    --cs-success-container: #1d511f;
+    --cs-on-success-container: #b7f1ae;
+
+    /* Warning */
+    --cs-warning: #f9ba6e;
+    --cs-on-warning: #472a00;
+    --cs-warning-container: #653e00;
+    --cs-on-warning-container: #ffddb7;
+
+    /* Surfaces */
+    --cs-background: #0e1415;
+    --cs-on-background: #dde4e4;
+    --cs-surface: #0e1415;
+    --cs-surface-dim: #0e1415;
+    --cs-surface-bright: #343a3b;
+    --cs-surface-variant: #3f4949;
+    --cs-on-surface: #dde4e4;
+    --cs-on-surface-variant: #bec8c9;
+    --cs-surface-container-lowest: #090f10;
+    --cs-surface-container-low: #161d1d;
+    --cs-surface-container: #1a2121;
+    --cs-surface-container-high: #252b2b;
+    --cs-surface-container-highest: #303636;
+    --cs-inverse-surface: #dde4e4;
+    --cs-inverse-on-surface: #2b3232;
+
+    /* Lines */
+    --cs-outline: #899393;
+    --cs-outline-variant: #3f4949;
+
+    --cs-scrim-amount: 56%;
+
+    /* Folder colours, tone 80 (see :root). */
+    --cs-folder-red: #ffb4ab;
+    --cs-folder-orange: #ffb77c;
+    --cs-folder-amber: #eec148;
+    --cs-folder-green: #8fd88b;
+    --cs-folder-teal: #6fd8c6;
+    --cs-folder-blue: #a8c7ff;
+    --cs-folder-indigo: #bcc3ff;
+    --cs-folder-purple: #e2b5ff;
+    --cs-folder-pink: #ffb0cd;
+    --cs-folder-grey: #bec8c8;
+
+    /* The fixed roles keep their light values in dark mode (Material). */
+}
+
+@theme inline {
+    /* Entrance animations (Material emphasized decelerate). Reduced motion
+       is handled by the global rule below. */
+    --animate-menu-in: cs-menu-in var(--cs-duration-short4) var(--cs-ease-emphasized-decelerate);
+    --animate-panel-in: cs-panel-in var(--cs-duration-medium2) var(--cs-ease-emphasized-decelerate);
+    --animate-sheet-in: cs-sheet-in var(--cs-duration-medium2) var(--cs-ease-emphasized-decelerate);
+    --animate-bar-in: cs-bar-in var(--cs-duration-medium1) var(--cs-ease-emphasized-decelerate);
+
+    @keyframes cs-menu-in {
+        from { opacity: 0; transform: scale(0.94); }
+    }
+    @keyframes cs-panel-in {
+        from { opacity: 0; transform: translateX(24px); }
+    }
+    @keyframes cs-sheet-in {
+        from { opacity: 0; transform: translateY(32px); }
+    }
+    /* Grows from its bottom edge: moving it down would stretch the
+       scroll area for a moment and flash a scrollbar. */
+    @keyframes cs-bar-in {
+        from { opacity: 0; transform: scale(0.9); }
+    }
+
+    /* Type faces: Geist for reading (bundled at build time by
+       laravel-vite-plugin), Outfit for titles (self-hosted above). */
+    --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji',
+        'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+    --font-display: 'Outfit', 'Geist', ui-sans-serif, system-ui, sans-serif;
+
+    /* Corner radii. The Tailwind names keep roughly their old sizes; the
+       Material shapes sit on them: rounded-sm = extra small (6), rounded-md
+       = small (10), rounded-xl = medium (16), rounded-3xl = large (24),
+       rounded-dialog = 28, rounded-4xl = extra large (32). */
+    --radius-xs: 4px;
+    --radius-sm: var(--cs-shape-extra-small);
+    --radius-md: var(--cs-shape-small);
+    --radius-lg: 12px;
+    --radius-xl: var(--cs-shape-medium);
+    --radius-2xl: 20px;
+    --radius-3xl: var(--cs-shape-large);
+    --radius-dialog: var(--cs-shape-dialog);
+    --radius-4xl: var(--cs-shape-extra-large);
+
+    /* Elevation: shadow-elevation-1 ... shadow-elevation-5 */
+    --shadow-elevation-1: var(--cs-elevation-1);
+    --shadow-elevation-2: var(--cs-elevation-2);
+    --shadow-elevation-3: var(--cs-elevation-3);
+    --shadow-elevation-4: var(--cs-elevation-4);
+    --shadow-elevation-5: var(--cs-elevation-5);
+
+    /* Motion: ease-standard, ease-spatial-fast, ... */
+    --ease-standard: var(--cs-ease-standard);
+    --ease-standard-decelerate: var(--cs-ease-standard-decelerate);
+    --ease-standard-accelerate: var(--cs-ease-standard-accelerate);
+    --ease-emphasized-decelerate: var(--cs-ease-emphasized-decelerate);
+    --ease-emphasized-accelerate: var(--cs-ease-emphasized-accelerate);
+    --ease-spatial-fast: var(--cs-ease-spatial-fast);
+    --ease-spatial: var(--cs-ease-spatial);
+    --ease-effects-fast: var(--cs-ease-effects-fast);
+    --ease-effects: var(--cs-ease-effects);
+
+    /* ── Material colour roles ── */
+    --color-primary: var(--cs-primary);
+    --color-on-primary: var(--cs-on-primary);
+    --color-primary-container: var(--cs-primary-container);
+    --color-on-primary-container: var(--cs-on-primary-container);
+    --color-inverse-primary: var(--cs-inverse-primary);
+    --color-surface-tint: var(--cs-surface-tint);
+    --color-primary-fixed: var(--cs-primary-fixed);
+    --color-primary-fixed-dim: var(--cs-primary-fixed-dim);
+    --color-on-primary-fixed: var(--cs-on-primary-fixed);
+    --color-on-primary-fixed-variant: var(--cs-on-primary-fixed-variant);
+
+    --color-secondary: var(--cs-secondary);
+    --color-on-secondary: var(--cs-on-secondary);
+    --color-secondary-container: var(--cs-secondary-container);
+    --color-on-secondary-container: var(--cs-on-secondary-container);
+    --color-secondary-fixed: var(--cs-secondary-fixed);
+    --color-secondary-fixed-dim: var(--cs-secondary-fixed-dim);
+    --color-on-secondary-fixed: var(--cs-on-secondary-fixed);
+    --color-on-secondary-fixed-variant: var(--cs-on-secondary-fixed-variant);
+
+    --color-tertiary: var(--cs-tertiary);
+    --color-on-tertiary: var(--cs-on-tertiary);
+    --color-tertiary-container: var(--cs-tertiary-container);
+    --color-on-tertiary-container: var(--cs-on-tertiary-container);
+    --color-tertiary-fixed: var(--cs-tertiary-fixed);
+    --color-tertiary-fixed-dim: var(--cs-tertiary-fixed-dim);
+    --color-on-tertiary-fixed: var(--cs-on-tertiary-fixed);
+    --color-on-tertiary-fixed-variant: var(--cs-on-tertiary-fixed-variant);
+
+    --color-error: var(--cs-error);
+    --color-on-error: var(--cs-on-error);
+    --color-error-container: var(--cs-error-container);
+    --color-on-error-container: var(--cs-on-error-container);
+
+    --color-success: var(--cs-success);
+    --color-on-success: var(--cs-on-success);
+    --color-success-container: var(--cs-success-container);
+    --color-on-success-container: var(--cs-on-success-container);
+
+    --color-warning: var(--cs-warning);
+    --color-on-warning: var(--cs-on-warning);
+    --color-warning-container: var(--cs-warning-container);
+    --color-on-warning-container: var(--cs-on-warning-container);
+
+    --color-background: var(--cs-background);
+    --color-on-background: var(--cs-on-background);
+    --color-surface: var(--cs-surface);
+    --color-surface-dim: var(--cs-surface-dim);
+    --color-surface-bright: var(--cs-surface-bright);
+    --color-surface-variant: var(--cs-surface-variant);
+    --color-on-surface: var(--cs-on-surface);
+    --color-on-surface-variant: var(--cs-on-surface-variant);
+    --color-surface-container-lowest: var(--cs-surface-container-lowest);
+    --color-folder-red: var(--cs-folder-red);
+    --color-folder-orange: var(--cs-folder-orange);
+    --color-folder-amber: var(--cs-folder-amber);
+    --color-folder-green: var(--cs-folder-green);
+    --color-folder-teal: var(--cs-folder-teal);
+    --color-folder-blue: var(--cs-folder-blue);
+    --color-folder-indigo: var(--cs-folder-indigo);
+    --color-folder-purple: var(--cs-folder-purple);
+    --color-folder-pink: var(--cs-folder-pink);
+    --color-folder-grey: var(--cs-folder-grey);
+    --color-surface-container-low: var(--cs-surface-container-low);
+    --color-surface-container: var(--cs-surface-container);
+    --color-surface-container-high: var(--cs-surface-container-high);
+    --color-surface-container-highest: var(--cs-surface-container-highest);
+    --color-inverse-surface: var(--cs-inverse-surface);
+    --color-inverse-on-surface: var(--cs-inverse-on-surface);
+
+    --color-outline: var(--cs-outline);
+    --color-outline-variant: var(--cs-outline-variant);
+    --color-scrim: var(--cs-scrim);
+    /* Over photos and video frames, whatever the theme: the dark wash
+       under labels and controls (bg-media/60, from-media/45) and the light
+       ink on it (text-on-media). Not for anything outside a picture. */
+    --color-media: #000000;
+    --color-on-media: #ffffff;
+    /* The scrim behind modals, at the theme's amount: bg-scrim-modal. */
+    --color-scrim-modal: color-mix(in srgb, var(--cs-scrim) var(--cs-scrim-amount), transparent);
+
+    /* A filled primary surface with its hover state layer already applied
+       (on-primary at 8 %), for hand-made buttons that cannot use the
+       state-layer utility: hover:bg-primary-hover. */
+    --color-primary-hover: color-mix(in srgb, var(--cs-primary), var(--cs-on-primary) 8%);
+    --color-shadow: var(--cs-shadow);
+
+    /* ── shadcn-vue names, mapped onto the roles ──
+       So every reka-ui/shadcn component and every page that still uses
+       these names follows the same theme. `secondary` is NOT remapped: the
+       Tailwind colour `secondary` is the Material secondary role (pages use
+       it as such), and `secondary-foreground` is its on-colour, so the pair
+       bg-secondary + text-secondary-foreground stays readable. For the soft
+       "secondary button" look use secondary-container (the tonal button). */
+    --color-foreground: var(--cs-on-surface);
+    --color-card: var(--cs-surface-container-low);
+    --color-card-foreground: var(--cs-on-surface);
+    --color-popover: var(--cs-surface-container);
+    --color-popover-foreground: var(--cs-on-surface);
+    --color-primary-foreground: var(--cs-on-primary);
+    --color-secondary-foreground: var(--cs-on-secondary);
+    --color-muted: var(--cs-surface-container-highest);
+    --color-muted-foreground: var(--cs-on-surface-variant);
+    --color-accent: var(--cs-surface-container-high);
+    --color-accent-foreground: var(--cs-on-surface);
+    --color-destructive: var(--cs-error);
+    --color-destructive-foreground: var(--cs-on-error);
+    --color-border: var(--cs-outline-variant);
+    --color-input: var(--cs-outline);
+    --color-ring: var(--cs-primary);
+
+    --color-sidebar: var(--cs-surface);
+    --color-sidebar-foreground: var(--cs-on-surface-variant);
+    --color-sidebar-primary: var(--cs-primary);
+    --color-sidebar-primary-foreground: var(--cs-on-primary);
+    --color-sidebar-accent: var(--cs-secondary-container);
+    --color-sidebar-accent-foreground: var(--cs-on-secondary-container);
+    --color-sidebar-border: var(--cs-outline-variant);
+    --color-sidebar-ring: var(--cs-primary);
+}
+
+/* ── Type scale ──────────────────────────────────────────────────────────
+   Material 3 roles. Display, headline and title-large are set in Outfit,
+   like the Android app (weights from Theme.kt `expressive()`); the rest in
+   Geist. One class sets face, size, line height, weight and tracking:
+   <h1 class="type-headline-small">. */
+@utility type-display-large {
+    font-family: var(--font-display);
+    font-size: 3.5625rem;
+    line-height: 4rem;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+}
+@utility type-display-medium {
+    font-family: var(--font-display);
+    font-size: 2.8125rem;
+    line-height: 3.25rem;
+    font-weight: 500;
+    letter-spacing: -0.02em;
+}
+@utility type-display-small {
+    font-family: var(--font-display);
+    font-size: 2.25rem;
+    line-height: 2.75rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+}
+@utility type-headline-large {
+    font-family: var(--font-display);
+    font-size: 2rem;
+    line-height: 2.5rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+@utility type-headline-medium {
+    font-family: var(--font-display);
+    font-size: 1.75rem;
+    line-height: 2.25rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+@utility type-headline-small {
+    font-family: var(--font-display);
+    font-size: 1.5rem;
+    line-height: 2rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+@utility type-title-large {
+    font-family: var(--font-display);
+    font-size: 1.375rem;
+    line-height: 1.75rem;
+    font-weight: 600;
+    letter-spacing: 0;
+}
+@utility type-title-medium {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5rem;
+    font-weight: 600;
+    letter-spacing: 0.009em;
+}
+@utility type-title-small {
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 500;
+    letter-spacing: 0.007em;
+}
+@utility type-body-large {
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5rem;
+    font-weight: 400;
+    letter-spacing: 0.009em;
+}
+@utility type-body-medium {
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 400;
+    letter-spacing: 0.016em;
+}
+@utility type-body-small {
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 400;
+    letter-spacing: 0.033em;
+}
+@utility type-label-large {
+    font-family: var(--font-sans);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 600;
+    letter-spacing: 0.007em;
+}
+@utility type-label-medium {
+    font-family: var(--font-sans);
+    font-size: 0.75rem;
+    line-height: 1rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+}
+@utility type-label-small {
+    font-family: var(--font-sans);
+    font-size: 0.6875rem;
+    line-height: 1rem;
+    font-weight: 500;
+    letter-spacing: 0.045em;
+}
+
+/* ── State layer ─────────────────────────────────────────────────────────
+   Material's hover / focus / pressed feedback: the component's own text
+   colour (currentColor) laid over its container at 8 / 10 / 10 %. Works on
+   any container colour, light or dark, so a component needs no per-theme
+   hover colour. The layer sits under the content (isolation + z-index -1). */
+@utility state-layer {
+    position: relative;
+    isolation: isolate;
+
+    &::before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        border-radius: inherit;
+        background-color: currentColor;
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity var(--cs-duration-short3) var(--cs-ease-standard);
+    }
+
+    @media (hover: hover) {
+        &:hover::before {
+            opacity: var(--cs-state-hover);
+        }
+    }
+
+    &:focus-visible::before,
+    &[data-highlighted]::before {
+        opacity: var(--cs-state-focus);
+    }
+
+    &:active::before,
+    &[data-state='open']::before {
+        opacity: var(--cs-state-pressed);
+    }
+
+    &:disabled::before,
+    &[aria-disabled='true']::before,
+    &[data-disabled]::before {
+        opacity: 0;
+    }
+}
+
+/* The focus ring every interactive component uses (and the default for
+   anything focusable that sets no ring of its own, see the base layer). */
+/* Strips that scroll sideways on a phone (tabs, chips): no scrollbar,
+   the cut-off item already says there is more. */
+@utility scrollbar-none {
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+        display: none;
+    }
+}
+
+/* A label on a thumbnail (video length, RAW, album cover), the same in
+   every grid: dark wash, light ink, label type. Callers set the position
+   and the horizontal padding. */
+@utility media-chip {
+    @apply pointer-events-none flex items-center gap-0.5 rounded-full bg-media/60 py-0.5 type-label-small text-on-media tabular-nums backdrop-blur-sm;
+}
+
+/* The shade at the top of a thumbnail, so the selection circle and the
+   menu button read on any photo. */
+@utility media-shade {
+    @apply pointer-events-none bg-linear-to-b from-media/45 to-transparent;
+}
+
+@utility focus-ring {
+    &:focus-visible {
+        outline: var(--cs-focus-ring-width) solid var(--cs-focus-ring-color);
+        outline-offset: var(--cs-focus-ring-offset);
+    }
+}
+
+/* ── Scrollbars ──────────────────────────────────────────────────────────────
+   A thin pill on a clear track, in the surface's own colours, everywhere
+   (page, dialogs, menus). Chromium and Safari draw it from the
+   ::-webkit-scrollbar parts (a transparent border plus content-box clip
+   keeps the pill off the edge, the track margin off rounded corners, no
+   arrow buttons); Firefox, which has no such parts, gets the standard thin
+   scrollbar in the same colours. The standard properties stay out of
+   Chromium on purpose: once set there they replace the parts above. */
+::-webkit-scrollbar {
+    width: 12px;
+    height: 12px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+    background: transparent;
+}
+::-webkit-scrollbar-track {
+    margin: 8px;
+}
+::-webkit-scrollbar-button {
+    display: none;
+    width: 0;
+    height: 0;
+}
+::-webkit-scrollbar-thumb {
+    min-height: 40px;
+    border: 3px solid transparent;
+    border-radius: 9999px;
+    background-color: color-mix(in srgb, var(--cs-on-surface-variant) 38%, transparent);
+    background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in srgb, var(--cs-on-surface-variant) 60%, transparent);
+}
+::-webkit-scrollbar-thumb:active {
+    background-color: var(--cs-primary);
+}
+@supports not selector(::-webkit-scrollbar) {
+    * {
+        scrollbar-width: thin;
+        scrollbar-color: color-mix(in srgb, var(--cs-on-surface-variant) 45%, transparent) transparent;
+    }
+}
+
+@layer base {
+    *,
+    ::after,
+    ::before,
+    ::backdrop,
+    ::file-selector-button {
+        border-color: var(--color-outline-variant, currentColor);
+    }
+
+    body {
+        @apply bg-background font-sans text-on-background antialiased;
+    }
+
+    /* Titles speak in Outfit, like the Android app. Size and weight stay
+       with each heading's own classes. */
+    h1,
+    h2,
+    h3,
+    [data-slot='dialog-title'],
+    [data-slot='alert-dialog-title'],
+    [data-slot='sheet-title'],
+    [data-slot='card-title'] {
+        font-family: var(--font-display);
+    }
+
+    /* Default keyboard focus for anything that does not draw its own. */
+    :focus-visible {
+        outline: var(--cs-focus-ring-width) solid var(--cs-focus-ring-color);
+        outline-offset: var(--cs-focus-ring-offset);
+    }
+
+    ::selection {
+        background-color: color-mix(in srgb, var(--cs-primary) 30%, transparent);
+    }
+
+    /* The class Google Fonts used to ship, now against the bundled font.
+       It lives in the base layer, so size and colour utilities on an icon
+       (text-[18px], text-primary) win over the 24px default. */
+    .material-symbols-outlined {
+        font-family: 'Material Symbols Outlined Variable';
+        font-weight: normal;
+        font-style: normal;
+        font-size: 24px;
+        line-height: 1;
+        letter-spacing: normal;
+        text-transform: none;
+        display: inline-block;
+        /* Every glyph is a 1em square. Until the font arrives (font-display:
+           block) the ligature name is laid out as invisible text, as wide as
+           "photo_library": the box keeps the final width, so buttons and tabs
+           do not shrink when the font lands. */
+        width: 1em;
+        overflow: hidden;
+        white-space: nowrap;
+        word-wrap: normal;
+        direction: ltr;
+        vertical-align: middle;
+        font-feature-settings: 'liga';
+        -webkit-font-smoothing: antialiased;
+        text-rendering: optimizeLegibility;
+        font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+
+    .material-symbols-outlined.fill {
+        font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+    }
+}
+
+/* Reduced motion: transitions and animations finish at once (they still
+   run, so transitionend / animationend listeners keep firing). */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        animation-delay: 0ms !important;
+        transition-duration: 0.01ms !important;
+        transition-delay: 0ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* ── Video player scrubber ── */
+.v-scrubber {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 4px;
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+    vertical-align: middle;
+    background: linear-gradient(to right, #fff var(--p, 0%), rgba(255,255,255,0.25) var(--p, 0%));
+}
+.v-scrubber::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: #fff;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.15s;
+}
+.v-scrubber:hover::-webkit-slider-thumb { opacity: 1; }
+.v-scrubber::-moz-range-thumb {
+    width: 13px;
+    height: 13px;
+    border: none;
+    border-radius: 50%;
+    background: #fff;
+    cursor: pointer;
+}
+
+/* ── Document viewer (mammoth output) ── */
+.doc-viewer {
+    max-width: 52rem;
+    margin: 0 auto;
+    line-height: 1.65;
+    font-size: 15px;
+}
+.doc-viewer h1, .doc-viewer h2, .doc-viewer h3,
+.doc-viewer h4, .doc-viewer h5, .doc-viewer h6 {
+    font-weight: 600;
+    margin: 1.2em 0 0.5em;
+    line-height: 1.25;
+}
+.doc-viewer h1 { font-size: 1.6em; }
+.doc-viewer h2 { font-size: 1.35em; }
+.doc-viewer h3 { font-size: 1.15em; }
+.doc-viewer p  { margin: 0.6em 0; }
+.doc-viewer ul, .doc-viewer ol { margin: 0.6em 0; padding-left: 1.5em; }
+.doc-viewer ul { list-style: disc; }
+.doc-viewer ol { list-style: decimal; }
+.doc-viewer table { border-collapse: collapse; margin: 1em 0; width: 100%; }
+.doc-viewer td, .doc-viewer th {
+    border: 1px solid var(--color-outline-variant);
+    padding: 0.4em 0.7em;
+    text-align: left;
+}
+.doc-viewer th { background: var(--color-surface-container-low); font-weight: 600; }
+.doc-viewer img { max-width: 100%; border-radius: 0.5rem; }
+.doc-viewer a { color: var(--color-primary); text-decoration: underline; }
+.doc-viewer blockquote {
+    border-left: 3px solid var(--color-outline-variant);
+    padding-left: 1em;
+    margin: 0.8em 0;
+    color: var(--color-on-surface-variant);
+}
+.doc-viewer pre {
+    background: var(--color-surface-container-low);
+    border: 1px solid var(--color-outline-variant);
+    border-radius: 0.5rem;
+    padding: 0.8em 1em;
+    overflow-x: auto;
+    font-size: 13px;
+}
+.doc-viewer code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 0.9em;
+}
+
+/* ── Vue transitions (motion tokens: enter on a decelerating curve, leave
+   faster on an accelerating one) ── */
+.preview-enter-active { transition: opacity var(--cs-duration-short4) var(--cs-ease-effects), transform var(--cs-duration-medium1) var(--cs-ease-emphasized-decelerate); }
+.preview-leave-active { transition: opacity var(--cs-duration-short3) var(--cs-ease-emphasized-accelerate), transform var(--cs-duration-short3) var(--cs-ease-emphasized-accelerate); }
+.preview-enter-from,   .preview-leave-to     { opacity: 0; transform: scale(0.97); }
+.fade-enter-active { transition: opacity var(--cs-duration-short4) var(--cs-ease-effects); }
+.fade-leave-active { transition: opacity var(--cs-duration-short3) var(--cs-ease-emphasized-accelerate); }
+.fade-enter-from,      .fade-leave-to        { opacity: 0; }
+.slide-up-enter-active { transition: opacity var(--cs-duration-short4) var(--cs-ease-effects), transform var(--cs-duration-medium2) var(--cs-ease-emphasized-decelerate); }
+.slide-up-leave-active { transition: opacity var(--cs-duration-short3) var(--cs-ease-emphasized-accelerate), transform var(--cs-duration-short3) var(--cs-ease-emphasized-accelerate); }
+.slide-up-enter-from,   .slide-up-leave-to     { opacity: 0; transform: translateY(12px); }
+
+/* ── Grid of the file manager (components/files/FileGrid and its tiles) ──
+   Columns follow the width of the listing; the density (S / M / L, from
+   useFilePrefs) sets the smallest tile and how many columns a narrow
+   screen keeps at least. */
+.cs-tile-grid {
+    --tile-min: 11.5rem;
+    --tile-cols-min: 2;
+    --tile-gap: 0.75rem;
+    display: grid;
+    column-gap: var(--tile-gap);
+    row-gap: calc(var(--tile-gap) + 0.5rem);
+    grid-template-columns: repeat(
+        auto-fill,
+        minmax(
+            min(
+                var(--tile-min),
+                calc((100% - (var(--tile-cols-min) - 1) * var(--tile-gap)) / var(--tile-cols-min))
+            ),
+            1fr
+        )
+    );
+}
+.cs-folder-grid {
+    --tile-min: 12.5rem;
+    display: grid;
+    gap: 0.5rem;
+    grid-template-columns: repeat(
+        auto-fill,
+        minmax(min(var(--tile-min), calc((100% - 0.5rem) / 2)), 1fr)
+    );
+}
+[data-density='s'] .cs-tile-grid { --tile-min: 8.5rem; --tile-cols-min: 3; --tile-gap: 0.5rem; }
+[data-density='l'] .cs-tile-grid { --tile-min: 16rem; --tile-cols-min: 1; --tile-gap: 1rem; }
+[data-density='s'] .cs-folder-grid { --tile-min: 10.5rem; }
+[data-density='l'] .cs-folder-grid { --tile-min: 15rem; }
+
+/* Controls that appear on a tile on hover (mouse), when something in it
+   has the keyboard focus, or when the tile asks for them (.is-shown).
+   .cs-reveal-touch ones are always there on touch screens. .cs-conceal is
+   the opposite: what they replace. */
+.cs-reveal {
+    opacity: 0;
+    transition: opacity 150ms ease-out;
+}
+.cs-conceal {
+    transition: opacity 150ms ease-out;
+}
+@media (hover: hover) and (pointer: fine) {
+    .cs-tile:hover .cs-reveal { opacity: 1; }
+    .cs-tile:hover .cs-conceal { opacity: 0; }
+}
+@media (pointer: coarse) {
+    .cs-reveal-touch { opacity: 1; }
+}
+.cs-tile:has(:focus-visible) .cs-reveal,
+.cs-reveal.is-shown { opacity: 1; }
+.cs-tile:has(:focus-visible) .cs-conceal,
+.cs-conceal.is-hidden { opacity: 0; }
+
+/* ── Grid tiles on hover: a faint state layer over the frame (Material's
+   8 % on-surface veil), no movement. Under the tile's controls (z-10). ── */
+.cs-tile-frame::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    border-radius: inherit;
+    pointer-events: none;
+    background: var(--color-on-surface);
+    opacity: 0;
+    transition: opacity var(--cs-duration-short3) linear;
+}
+@media (hover: hover) {
+    .cs-tile:hover .cs-tile-frame::before { opacity: 0.08; }
+}
+
+/* ── Listing items: a short cascade when a folder opens (lib/motion.ts,
+   the first ENTER_LIMIT items), shrink and fade when they go to the trash.
+   Before the "arrived" rules so a highlighted item keeps its highlight. ── */
+/* Items grow in place: shrinking, unlike moving down, never reaches past
+   the listing's edge, so no scrollbar flashes while they arrive. */
+@keyframes cs-item-in {
+    from { opacity: 0; transform: scale(0.96); }
+}
+@keyframes cs-item-out {
+    to { opacity: 0; transform: scale(0.9); }
+}
+[data-enter] {
+    animation: cs-item-in var(--cs-duration-medium2) var(--cs-ease-emphasized-decelerate) backwards;
+    animation-delay: calc(var(--enter-i, 0) * 18ms);
+}
+[data-file-id][data-leaving] {
+    animation: cs-item-out var(--cs-duration-short4) var(--cs-ease-emphasized-accelerate) forwards;
+    pointer-events: none;
+}
+
+/* The highlight of a newly arrived item is drawn over the preview (the
+   tile itself has no background to tint). */
+[data-tile][data-arrived] { animation: none; }
+[data-tile][data-arrived] .cs-tile-frame::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    border-radius: inherit;
+    pointer-events: none;
+    animation: cs-arrived 3.5s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+    [data-tile][data-arrived] { box-shadow: none; }
+    [data-tile][data-arrived] .cs-tile-frame::after {
+        animation: none;
+        box-shadow: inset 0 0 0 3px var(--color-primary);
+    }
+}
+
+/* ── Items that another device just put into the listing (shell/liveRefresh.ts) ── */
+@keyframes cs-arrived {
+    0%   { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--color-primary) 20%, transparent); }
+    100% { box-shadow: inset 0 0 0 100vmax transparent; }
+}
+[data-arrived] {
+    animation: cs-arrived 3.5s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+    [data-arrived] {
+        animation: none;
+        box-shadow: inset 3px 0 0 var(--color-primary);
+    }
+}
+
+/* ── Toasts (vue-sonner) as floating pills ──
+   Like the selection bar: surface-container-highest, fully rounded (28 px,
+   so a message on two lines still looks right), elevation 3, body-medium.
+   A typed toast leads with a 32 px tinted circle (components/ui/sonner
+   passes Material Symbols): done in primary-container, error in
+   error-container, warning in tertiary-container, info and loading in
+   secondary-container. The action is a text button in primary. The
+   selectors carry [data-sonner-theme] so they win over vue-sonner's own
+   light / dark rules. */
+html [data-sonner-toaster][data-sonner-theme] {
+    --normal-bg: var(--cs-surface-container-highest);
+    --normal-bg-hover: var(--cs-surface-container-highest);
+    --normal-border: transparent;
+    --normal-border-hover: transparent;
+    --normal-text: var(--cs-on-surface);
+    --border-radius: 28px;
+    font-family: var(--font-sans);
+}
+[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled='true'] {
+    min-height: 44px;
+    padding: 6px 8px 6px 18px;
+    gap: 12px;
+    box-shadow: var(--cs-elevation-3);
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    letter-spacing: 0.016em;
+}
+[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled='true']:has([data-icon]) {
+    padding-inline-start: 6px;
+}
+[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled='true'] [data-content] {
+    padding-block: 6px;
+}
+[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled='true'] [data-icon] {
+    width: 32px;
+    height: 32px;
+    margin: 0;
+    justify-content: center;
+    align-self: center;
+    border-radius: 9999px;
+    background: var(--cs-secondary-container);
+    color: var(--cs-on-secondary-container);
+}
+[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-type='success'] [data-icon] {
+    background: var(--cs-primary-container);
+    color: var(--cs-on-primary-container);
+}
+[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-type='error'] [data-icon] {
+    background: var(--cs-error-container);
+    color: var(--cs-on-error-container);
+}
+[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-type='warning'] [data-icon] {
+    background: var(--cs-tertiary-container);
+    color: var(--cs-on-tertiary-container);
+}
+[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled='true'] [data-title] {
+    font-weight: 500;
+}
+[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled='true'] [data-description] {
+    color: var(--cs-on-surface-variant);
+}
+[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled='true'] [data-button] {
+    height: 36px;
+    margin-inline-start: auto;
+    padding: 0 14px;
+    border-radius: 18px;
+    background: transparent;
+    color: var(--cs-primary);
+    font-size: 0.875rem;
+    font-weight: 600;
+}
+[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled='true'] [data-button]:hover {
+    background: color-mix(in srgb, var(--cs-primary) 8%, transparent);
+}
+[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled='true'] [data-cancel] {
+    color: var(--cs-on-surface-variant);
+    background: transparent;
+}
+[data-sonner-toaster][data-sonner-theme] [data-sonner-toast]:focus-visible,
+[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled='true'] [data-button]:focus-visible {
+    outline: var(--cs-focus-ring-width) solid var(--cs-primary);
+    outline-offset: var(--cs-focus-ring-offset);
+    box-shadow: var(--cs-elevation-3);
+}
+[data-sonner-toaster][data-sonner-theme] [data-sonner-toast][data-styled='true'] [data-close-button] {
+    background: var(--cs-surface-container-highest);
+    color: var(--cs-on-surface-variant);
+    border-color: var(--cs-outline-variant);
+}

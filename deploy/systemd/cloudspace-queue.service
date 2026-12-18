@@ -1,0 +1,52 @@
+# Tidebox queue worker: thumbnails, preview renditions, large copies.
+# Installed by deploy/install.sh into /etc/systemd/system.
+[Unit]
+Description=Tidebox queue worker
+Documentation=file:///opt/cloudspace/docs/operations.md
+# The blobs and scratch files live on /mnt/hdd: no worker without it.
+BindsTo=mnt-hdd.mount
+After=mnt-hdd.mount network.target postgresql.service
+Wants=postgresql.service
+OnFailure=cloudspace-alert@%n.service
+# Restart=always below; give up (and alert) only when it crash-loops.
+StartLimitIntervalSec=600
+StartLimitBurst=10
+
+[Service]
+Type=simple
+User=cloudspace
+Group=cloudspace
+WorkingDirectory=/opt/cloudspace
+Environment=HOME=/var/lib/cloudspace
+Environment=TMPDIR=/mnt/hdd/cloudspace/tmp/php
+# --max-time makes the worker exit cleanly every hour (fresh memory, new
+# code after a deploy even without a restart); systemd starts it again.
+ExecStart=/usr/bin/php /opt/cloudspace/artisan queue:work database --queue=default,thumbs --tries=1 --max-time=3600 --memory=192 --sleep=3
+Restart=always
+RestartSec=5
+# A job in progress gets this long to finish after SIGTERM.
+TimeoutStopSec=90
+KillSignal=SIGTERM
+
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+MemoryMax=512M
+
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+ReadWritePaths=/opt/cloudspace/storage /opt/cloudspace/bootstrap/cache /mnt/hdd/cloudspace
+# The dump directory (Backups page, fsck report); optional while the USB
+# disk is absent.
+ReadWritePaths=-/mnt/backup-usb/cloudspace
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,132 @@
+{
+    "nav": "Connessioni",
+    "title": "Connessioni",
+    "description": "I telefoni associati, l'app Android e i programmi che aprono i tuoi file tramite WebDAV.",
+    "tabs": {
+        "phones": "Telefoni",
+        "webdav": "Computer e WebDAV"
+    },
+    "appPasswords": {
+        "title": "Password per app",
+        "description": "Dai a ogni computer, telefono o programma che si collega via WebDAV una password tutta sua. Ognuna si può revocare senza toccare le altre.",
+        "independent": "Le password per app sono separate dalla password dell'account: cambiare la password dell'account non le revoca, e non vengono mai chiesti codici a due fattori o passkey. Per escludere un dispositivo, revoca qui la sua password per app.",
+        "count": "{count} su {max} usate",
+        "emptyTitle": "Ancora nessuna password per app",
+        "emptyText": "Creane una per collegare un computer o un telefono.",
+        "add": "Nuova password per app",
+        "limitReached": "Hai raggiunto il limite di {max} password per app. Revoca una che non usi più per crearne un'altra.",
+        "lost": "La password per app è stata creata, ma non è stato possibile mostrarla. Revocala e creane una nuova.",
+        "form": {
+            "label": "Nome",
+            "placeholder": "Per esempio Portatile o Telefono",
+            "help": "Usa il nome del dispositivo o del programma che la userà, così saprai quale revocare in futuro.",
+            "submit": "Crea password",
+            "submitting": "Creazione…",
+            "cancel": "Annulla"
+        },
+        "item": {
+            "hint": "Inizia con {hint}",
+            "created": "Creata {when}",
+            "lastUsed": "Ultimo uso {when}",
+            "neverUsed": "Mai usata",
+            "from": "da {ip}",
+            "revoke": "Revoca {name}"
+        },
+        "revoke": {
+            "title": "Revoca password per app",
+            "text": "Revocare “{name}”? Il dispositivo o il programma che la usa verrà rifiutato dalla prossima richiesta in poi, e per ricollegarsi servirà una nuova password per app. I tuoi file non vengono toccati.",
+            "confirm": "Revoca",
+            "confirming": "Revoca in corso…",
+            "cancel": "Annulla"
+        }
+    },
+    "created": {
+        "title": "Password per app creata",
+        "description": "Questa è la password per “{name}”. Copiala adesso: viene mostrata solo questa volta e non si potrà più leggere.",
+        "secret": "Password per app",
+        "username": "Nome utente",
+        "url": "Indirizzo del server",
+        "copy": "Copia",
+        "copied": "Copiato",
+        "copySecret": "Copia la password per app",
+        "copyUsername": "Copia il nome utente",
+        "copyUrl": "Copia l'indirizzo del server",
+        "copyFailed": "Copia non riuscita. Seleziona il testo e copialo a mano.",
+        "format": "Trattini e maiuscole non contano quando la scrivi.",
+        "done": "L'ho salvata"
+    },
+    "guide": {
+        "title": "Collega un dispositivo",
+        "description": "Qualsiasi programma che parla WebDAV può aprire i tuoi file come unità di rete o tenere sincronizzata una cartella. Gli servono tre cose.",
+        "url": "Indirizzo del server",
+        "username": "Nome utente",
+        "password": "Password",
+        "passwordValue": "Una delle password per app qui sopra",
+        "passwordHint": "Mai la password dell'account: qui il server non la accetta.",
+        "copy": "Copia",
+        "copied": "Copiato",
+        "copyUrl": "Copia l'indirizzo del server",
+        "copyUsername": "Copia il nome utente",
+        "disabled": "WebDAV è disattivato su questo server, quindi al momento i dispositivi non possono collegarsi. Le password per app si possono comunque creare e revocare.",
+        "notAvailable": "Questo server non risponde ancora a WebDAV. Puoi già creare le password per app: inizieranno a funzionare appena sarà attivo.",
+        "insecure": "Hai aperto Tidebox in http semplice. Windows e Android si rifiutano di inviare una password in questo modo: apri Tidebox dal suo indirizzo https e usa l'indirizzo del server mostrato lì.",
+        "lockout": "Dopo 20 password sbagliate in cinque minuti il server rifiuta per qualche minuto ogni tentativo da quel dispositivo.",
+        "clientsTitle": "Come configurarlo",
+        "clients": {
+            "windows": {
+                "name": "Windows",
+                "text": "In Esplora file apri Questo PC e scegli Connetti unità di rete. Incolla l'indirizzo del server, spunta “Connetti con credenziali diverse”, poi inserisci il nome utente e una password per app.",
+                "notes": {
+                    "https": "Windows invia la password solo a un indirizzo https. Con un indirizzo http l'unità continua a chiedere la password e non si collega mai.",
+                    "netUse": "Puoi anche connettere l'unità dal Prompt dei comandi. Windows chiede la password per app; al posto di Z: va bene qualsiasi lettera di unità libera.",
+                    "sizeLimit": "Il client integrato rifiuta i file più grandi di circa 50 MB. Per alzare il limite a 4 GB esegui questo comando in un Prompt dei comandi aperto come amministratore, poi riavvia il computer. Per file ancora più grandi usa rclone o WinSCP.",
+                    "names": "Windows non può mostrare nomi che contengono {chars} o che finiscono con un punto o uno spazio. Questi file restano al sicuro sul server, ma Esplora file può non mostrarli o non riuscire ad aprirli: rinominali in Tidebox."
+                }
+            },
+            "macos": {
+                "name": "macOS",
+                "text": "Nel Finder scegli Vai, poi Connessione al server. Incolla l'indirizzo del server, seleziona Utente registrato e inserisci il nome utente e una password per app.",
+                "notes": {
+                    "tags": "Le etichette, i tag e le altre informazioni che il Finder aggiunge ai file non vengono conservati sul server.",
+                    "reconnect": "Per ricollegarti in automatico dopo un riavvio, aggiungi l'unità montata in Impostazioni di Sistema, Generali, Elementi login."
+                }
+            },
+            "linux": {
+                "name": "Linux",
+                "text": "In File di GNOME premi Ctrl+L e scrivi {address}. Inserisci il nome utente e una password per app quando richiesto.",
+                "notes": {
+                    "bookmark": "Con l'unità aperta in File premi Ctrl+D per tenerla nella barra laterale.",
+                    "kde": "In KDE l'indirizzo inizia con webdavs al posto di davs; il resto è uguale."
+                }
+            },
+            "android": {
+                "name": "Android",
+                "text": "Android non ha un client WebDAV integrato. Installa un gestore di file o un'app di sincronizzazione che supporti WebDAV, aggiungi un account WebDAV e inserisci l'indirizzo del server, il nome utente e una password per app."
+            },
+            "ios": {
+                "name": "iPhone e iPad",
+                "text": "L'app File non si collega a WebDAV. Installa un'app che lo faccia, aggiungi un server WebDAV e inserisci l'indirizzo del server, il nome utente e una password per app."
+            },
+            "rclone": {
+                "name": "rclone",
+                "text": "Esegui rclone config e crea un remote di tipo webdav con vendor owncloud: l'indirizzo del server è url, il nome utente è user, una password per app è pass. Non scegliere vendor other: rclone non potrebbe conservare le date di modifica e perderebbe le modifiche che lasciano invariata la dimensione del file. rclone bisync tiene una cartella sincronizzata nei due sensi (vedi docs/desktop-sync.md)."
+            }
+        },
+        "copyCommand": "Copia il comando",
+        "locks": "Office, LibreOffice e macOS bloccano un documento mentre è aperto, così un altro dispositivo lo apre in sola lettura. Se un programma si chiude in modo anomalo, il blocco termina da solo entro 30 minuti.",
+        "hiddenFiles": "I file di blocco e i metadati che questi programmi scrivono accanto ai tuoi ({patterns}) vengono tenuti fuori dai tuoi file ed eliminati un giorno dopo l'ultima scrittura."
+    },
+    "androidApp": {
+        "title": "App Android",
+        "description": "Installa Tidebox sul telefono Android a mano una volta sola: da lì in poi l'app trova e installa da sé i suoi aggiornamenti.",
+        "version": "Versione {version}",
+        "published": "Pubblicata {when}",
+        "download": "Scarica l'APK",
+        "notes": "Novità",
+        "checksum": "SHA-256",
+        "copyChecksum": "Copia lo SHA-256",
+        "copied": "Copiato",
+        "install": "Apri il file sul telefono e consenti l'installazione di app dal browser o dal file manager quando Android lo chiede. Poi associalo con “Associa un telefono” qui sopra.",
+        "none": "Su questo server non è ancora stata pubblicata nessuna versione dell'app."
+    }
+}

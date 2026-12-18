@@ -1,0 +1,276 @@
+/* ── Photo viewer (components/photos/viewer) ──
+   Only what Tailwind utilities cannot say: the slide track, the zoom
+   layer, the slideshow motion and the range input of the video player. */
+
+/* Slides sit side by side; --pos is the slide's place relative to the one
+   on screen (-1, 0, 1), --drag the finger's offset while swiping (the
+   track carries data-dragging meanwhile, which turns the transition off).
+   --lift and --shrink move the slide on screen while it is pulled down to
+   close the viewer. */
+.viewer-track {
+    --gap: 24px;
+}
+
+.viewer-slide {
+    transform: translate3d(
+            calc(var(--pos, 0) * (100% + var(--gap)) + var(--drag, 0px)),
+            calc(var(--lift, 0px)),
+            0
+        )
+        scale(var(--shrink, 1));
+    backface-visibility: hidden;
+}
+
+.viewer-track:not([data-dragging]) .viewer-slide {
+    transition:
+        transform 340ms cubic-bezier(0.22, 0.8, 0.24, 1),
+        opacity 340ms ease;
+}
+
+/* Slideshow and reduced motion: slides cross-fade in place. */
+.viewer-track.is-fading .viewer-slide {
+    transform: none;
+    opacity: 0;
+}
+
+.viewer-track.is-fading .viewer-slide.is-current {
+    opacity: 1;
+}
+
+.viewer-track.is-fading:not([data-dragging]) .viewer-slide {
+    transition: opacity 700ms ease;
+}
+
+.viewer-zoom-layer {
+    transform-origin: 50% 50%;
+}
+
+.viewer-zoom-layer.is-zoom-animated {
+    transition: transform 260ms cubic-bezier(0.22, 0.8, 0.24, 1);
+}
+
+.viewer-fade-in {
+    animation: viewer-fade-in 220ms ease-out both;
+}
+
+@keyframes viewer-fade-in {
+    from {
+        opacity: 0;
+    }
+}
+
+/* A slide that appears in place (a jump from the filmstrip). */
+.viewer-appear {
+    animation: viewer-fade-in 260ms ease-out both;
+}
+
+.viewer-spinner {
+    animation: viewer-spin 0.9s linear infinite;
+}
+
+@keyframes viewer-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Ambient backdrop: the thumbnail drawn at a quarter of the size and
+   scaled up, so the large blur costs a sixteenth of the pixels. */
+.viewer-ambient {
+    position: absolute;
+    left: 37.5%;
+    top: 37.5%;
+    width: 25%;
+    height: 25%;
+    background-position: center;
+    background-size: cover;
+    filter: blur(14px) saturate(1.35) brightness(0.5);
+    transform: scale(4.6);
+    transform-origin: center;
+}
+
+.viewer-ambient-enter-active,
+.viewer-ambient-leave-active {
+    transition: opacity 700ms ease;
+}
+
+.viewer-ambient-enter-from,
+.viewer-ambient-leave-to {
+    opacity: 0;
+}
+
+/* Slideshow motion (Ken Burns): a slow push in or out, a few per cent. */
+.viewer-kb {
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    transform-origin: 50% 50%;
+}
+
+.viewer-kb-0 {
+    animation-name: viewer-kb-0;
+}
+
+.viewer-kb-1 {
+    animation-name: viewer-kb-1;
+}
+
+.viewer-kb-2 {
+    animation-name: viewer-kb-2;
+}
+
+.viewer-kb-3 {
+    animation-name: viewer-kb-3;
+}
+
+@keyframes viewer-kb-0 {
+    from {
+        transform: scale(1) translate3d(0, 0, 0);
+    }
+    to {
+        transform: scale(1.08) translate3d(-1.5%, -1%, 0);
+    }
+}
+
+@keyframes viewer-kb-1 {
+    from {
+        transform: scale(1.08) translate3d(1.5%, 1%, 0);
+    }
+    to {
+        transform: scale(1) translate3d(0, 0, 0);
+    }
+}
+
+@keyframes viewer-kb-2 {
+    from {
+        transform: scale(1.02) translate3d(-1.5%, 0, 0);
+    }
+    to {
+        transform: scale(1.08) translate3d(1.5%, 0.5%, 0);
+    }
+}
+
+@keyframes viewer-kb-3 {
+    from {
+        transform: scale(1.08) translate3d(0, 1.5%, 0);
+    }
+    to {
+        transform: scale(1.02) translate3d(0, -1%, 0);
+    }
+}
+
+/* Filmstrip: scrolls sideways without a visible bar. */
+.viewer-strip {
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+}
+
+.viewer-strip::-webkit-scrollbar {
+    display: none;
+}
+
+/* Video position: the native input on top of a drawn track. */
+.viewer-range {
+    -webkit-appearance: none;
+    appearance: none;
+    height: 36px;
+    margin: 0;
+    background: transparent;
+    cursor: pointer;
+}
+
+.viewer-range::-webkit-slider-runnable-track {
+    height: 4px;
+    background: transparent;
+}
+
+.viewer-range::-moz-range-track {
+    height: 4px;
+    background: transparent;
+}
+
+.viewer-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -5px;
+    border: none;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+}
+
+.viewer-range::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: none;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+}
+
+.viewer-range:focus-visible {
+    outline: none;
+}
+
+.viewer-range:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 3px var(--cs-primary);
+}
+
+.viewer-range:focus-visible::-moz-range-thumb {
+    box-shadow: 0 0 0 3px var(--cs-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .viewer-track:not([data-dragging]) .viewer-slide,
+    .viewer-zoom-layer.is-zoom-animated {
+        transition: none;
+    }
+
+    .viewer-track.is-fading:not([data-dragging]) .viewer-slide {
+        transition: opacity 160ms linear;
+    }
+
+    .viewer-kb {
+        animation: none !important;
+    }
+
+    .viewer-fade-in,
+    .viewer-appear {
+        animation-duration: 1ms;
+    }
+
+    .viewer-ambient-enter-active,
+    .viewer-ambient-leave-active {
+        transition-duration: 1ms;
+    }
+}
+
+/* Info panel locator: a quiet grid with the pin, no map tiles. */
+.viewer-locator {
+    background-image:
+        radial-gradient(
+            circle at 22% 30%,
+            color-mix(in srgb, var(--cs-primary) 9%, transparent),
+            transparent 42%
+        ),
+        radial-gradient(
+            circle at 80% 76%,
+            color-mix(in srgb, var(--cs-tertiary) 7%, transparent),
+            transparent 40%
+        ),
+        linear-gradient(
+            color-mix(in srgb, var(--cs-outline-variant) 70%, transparent) 1px,
+            transparent 1px
+        ),
+        linear-gradient(
+            90deg,
+            color-mix(in srgb, var(--cs-outline-variant) 70%, transparent) 1px,
+            transparent 1px
+        );
+    background-size:
+        100% 100%,
+        100% 100%,
+        22px 22px,
+        22px 22px;
+    background-position: center;
+}

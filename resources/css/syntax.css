@@ -1,0 +1,60 @@
+/*
+ * Syntax colours of the text editor (components/preview/CodeEditor.vue).
+ * The editor's HighlightStyle refers to these variables only, so light and
+ * dark mode switch with the .dark class like the rest of the app.
+ */
+:root {
+    --cs-syntax-keyword: #8e24aa;
+    --cs-syntax-control: #ad1457;
+    --cs-syntax-string: #2e7d32;
+    --cs-syntax-number: #b45309;
+    --cs-syntax-constant: #0f766e;
+    --cs-syntax-comment: #6b7280;
+    --cs-syntax-function: #1d4ed8;
+    --cs-syntax-variable: #1f2937;
+    --cs-syntax-definition: #0e7490;
+    --cs-syntax-type: #a16207;
+    --cs-syntax-property: #0369a1;
+    --cs-syntax-operator: #4b5563;
+    --cs-syntax-punctuation: #6b7280;
+    --cs-syntax-tag: #b91c1c;
+    --cs-syntax-attribute: #b45309;
+    --cs-syntax-heading: #1e40af;
+    --cs-syntax-link: #2563eb;
+    --cs-syntax-meta: #7c3aed;
+    --cs-syntax-regexp: #c2410c;
+    --cs-syntax-invalid: #dc2626;
+    --cs-syntax-inserted: #15803d;
+    --cs-syntax-deleted: #b91c1c;
+    --cs-syntax-selection: rgb(59 130 246 / 0.22);
+    --cs-syntax-active-line: rgb(0 0 0 / 0.035);
+    --cs-syntax-match: rgb(250 204 21 / 0.35);
+}
+
+.dark {
+    --cs-syntax-keyword: #d8a6ff;
+    --cs-syntax-control: #ff8fc0;
+    --cs-syntax-string: #9fdc8a;
+    --cs-syntax-number: #f9b877;
+    --cs-syntax-constant: #5eead4;
+    --cs-syntax-comment: #8b93a1;
+    --cs-syntax-function: #8cb4ff;
+    --cs-syntax-variable: #e5e7eb;
+    --cs-syntax-definition: #67e8f9;
+    --cs-syntax-type: #fcd77f;
+    --cs-syntax-property: #7dd3fc;
+    --cs-syntax-operator: #cbd5e1;
+    --cs-syntax-punctuation: #a3aab5;
+    --cs-syntax-tag: #ff9b9b;
+    --cs-syntax-attribute: #fbbf74;
+    --cs-syntax-heading: #a5c4ff;
+    --cs-syntax-link: #93b8ff;
+    --cs-syntax-meta: #c4b5fd;
+    --cs-syntax-regexp: #fdba74;
+    --cs-syntax-invalid: #f87171;
+    --cs-syntax-inserted: #86efac;
+    --cs-syntax-deleted: #fca5a5;
+    --cs-syntax-selection: rgb(96 165 250 / 0.3);
+    --cs-syntax-active-line: rgb(255 255 255 / 0.045);
+    --cs-syntax-match: rgb(250 204 21 / 0.25);
+}

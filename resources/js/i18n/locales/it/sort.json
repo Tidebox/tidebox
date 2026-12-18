@@ -1,0 +1,33 @@
+{
+    "summary": "Ordinamento: {column}, {order}",
+    "sortBy": "Ordina per",
+    "direction": "Ordine",
+    "headerHint": "Ordina per {column}: {order}",
+    "by": {
+        "name": "Nome",
+        "size": "Dimensione",
+        "date": "Ultima modifica"
+    },
+    "order": {
+        "name": {
+            "asc": "Dalla A alla Z",
+            "desc": "Dalla Z alla A"
+        },
+        "size": {
+            "asc": "Prima i più piccoli",
+            "desc": "Prima i più grandi"
+        },
+        "date": {
+            "asc": "Prima i meno recenti",
+            "desc": "Prima i più recenti"
+        }
+    },
+    "window": {
+        "showing": "{shown} di {total} visualizzati",
+        "more": "Mostra altri"
+    },
+    "truncated": {
+        "title": "Sono mostrati i primi {shown} elementi su {total}",
+        "hint": "Qui ci sono più elementi di quanti se ne possano elencare in una volta. Quelli mostrati sono i primi in ordine di nome; l'ordinamento e «Seleziona tutto» valgono solo per questi. Usa la ricerca per raggiungere gli altri, oppure dividili in sottocartelle."
+    }
+}

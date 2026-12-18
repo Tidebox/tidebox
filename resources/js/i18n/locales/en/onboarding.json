@@ -1,0 +1,73 @@
+{
+    "back": "Back",
+    "next": "Next",
+    "finish": "Done, open my files",
+    "skipAll": "Skip all",
+    "copy": "Copy",
+    "copied": "Copied",
+    "steps": {
+        "progress": "Step {current} of {total} · {name}",
+        "welcome": "Welcome",
+        "account": "Account",
+        "security": "Security",
+        "features": "Features",
+        "devices": "Devices"
+    },
+    "welcome": {
+        "headTitle": "Welcome",
+        "title": "Welcome to Tidebox",
+        "text": "Two quick choices before you create your account. You can change them later.",
+        "language": "Language",
+        "timezone": "Time zone",
+        "timezoneHint": "Used for photo dates and automatic albums. We suggested your browser's."
+    },
+    "setup": {
+        "headTitle": "First run",
+        "title": "Your account",
+        "description": "Tidebox has one account: yours. You use it in the browser, in the app and over WebDAV.",
+        "emailHint": "Only used to sign in: Tidebox sends no email.",
+        "submit": "Create the account",
+        "lockedTitle": "The installation link is needed",
+        "lockedText": "To create the account, open the link the installation showed at the end. If you lost it, run this on the server, in the Tidebox folder:"
+    },
+    "security": {
+        "title": "Protect your sign-in",
+        "text": "Optional. A passkey signs you in with your device's fingerprint or PIN, no password. Two-step verification also asks for a code from your phone."
+    },
+    "features": {
+        "title": "Choose how it works",
+        "text": "Optional: these apply to the whole server and you can change them any time.",
+        "ml": "Smart photo search",
+        "mlHint": "Find photos by what they show and spot similar shots. Runs on your server.",
+        "mlMissing": "Not installed on this server. Add it by running the installer again or with the ML service guide.",
+        "trash": "Trash",
+        "trashHint": "How long items stay in the trash before they are deleted for good.",
+        "days": "{n} day | {n} days",
+        "versions": "File versions",
+        "versionsHint": "When a file is overwritten, Tidebox keeps the previous versions. They take space.",
+        "noVersions": "None",
+        "keepVersions": "{n} version | {n} versions"
+    },
+    "devices": {
+        "title": "Connect your devices",
+        "text": "Optional. The phone pairs with a QR code; a computer connects as a network drive (WebDAV).",
+        "computer": "From a computer",
+        "computerHint": "File Explorer, Finder, rclone and other programs connect with this address.",
+        "davUser": "User: {user}",
+        "passwords": "Create a password for the computer",
+        "passwordsHint": "Each program uses a password of its own, not your account's."
+    },
+    "firstSteps": {
+        "title": "First steps",
+        "progress": "{done} of {total} done",
+        "close": "Close",
+        "files": "Upload your files",
+        "filesHint": "Pick files on this device, or drop them here.",
+        "phone": "Connect your phone",
+        "phoneHint": "Photo backup and your files on the go.",
+        "computer": "Connect a computer",
+        "computerHint": "As a network drive, over WebDAV.",
+        "security": "Protect your sign-in",
+        "securityHint": "Passkey or two-step verification."
+    }
+}

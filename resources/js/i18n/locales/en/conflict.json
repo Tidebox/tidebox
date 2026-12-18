@@ -1,0 +1,19 @@
+{
+    "titleOne": "“{name}” already exists",
+    "titleMany": "{n} files already exist",
+    "descriptionOne": "The destination folder already has an item with this name.",
+    "descriptionMany": "{n} of the {total} files you are uploading have the same name as items already in the destination folder.",
+    "existing": "Already there: {details}",
+    "incoming": "Uploading: {details}",
+    "folder": "a folder",
+    "andMore": "and {n} more",
+    "folderNote": "A folder has the same name as a file you are uploading: a folder is never replaced, the file is kept beside it under a numbered name. | {n} folders have the same name as files you are uploading: a folder is never replaced, those files are kept beside them under a numbered name.",
+    "replace": "Replace",
+    "replaceHint": "The uploaded files take the place of the existing ones. The previous content is kept as an earlier version of each file (unless version history is turned off).",
+    "keepBoth": "Keep both",
+    "keepBothHint": "The uploaded files get a numbered name, like “name (2).ext”.",
+    "skip": "Skip existing",
+    "skipHint": "Only the files with new names are uploaded.",
+    "cancel": "Cancel upload",
+    "cancelHint": "Nothing of this batch is uploaded."
+}

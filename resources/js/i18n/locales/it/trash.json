@@ -1,0 +1,27 @@
+{
+    "title": "Cestino",
+    "retentionNotice": "Gli elementi qui vengono eliminati definitivamente dopo {days} giorno. | Gli elementi qui vengono eliminati definitivamente dopo {days} giorni.",
+    "empty": "Svuota cestino",
+    "emptyTitle": "Il cestino è vuoto",
+    "emptyHint": "I file eliminati compariranno qui prima di essere rimossi definitivamente.",
+    "deleted": "Eliminato",
+    "expiresIn": "Scade tra",
+    "deleteForever": "Elimina definitivamente",
+    "confirmEmptyTitle": "Svuotare il cestino?",
+    "confirmEmptyBody": "L'elemento nel cestino verrà eliminato definitivamente. | Tutti i {n} elementi nel cestino verranno eliminati definitivamente.",
+    "confirmDeleteTitle": "Eliminare \"{name}\" definitivamente?",
+    "confirmDeleteBody": "Questo elemento verrà eliminato definitivamente.",
+    "cannotUndo": "Questa azione non può essere annullata.",
+    "daysLeft": "{n} giorno | {n} giorni",
+    "confirmSelectedTitle": "Eliminare {n} elemento definitivamente? | Eliminare {n} elementi definitivamente?",
+    "confirmSelectedBody": "Gli elementi selezionati verranno eliminati definitivamente.",
+    "selected": "{n} selezionato | {n} selezionati",
+    "clearSelection": "Annulla selezione",
+    "select": "Seleziona {name}",
+    "deselect": "Deseleziona {name}",
+    "originalLocation": "Si trovava in {path}; Ripristina lo riporta lì",
+    "truncated": {
+        "title": "Sono mostrati i {shown} elementi eliminati più di recente su {total}",
+        "hint": "Gli elementi più vecchi sono ancora nel cestino: vengono rimossi alla scadenza, e anche Svuota cestino li elimina."
+    }
+}

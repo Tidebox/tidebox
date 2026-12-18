@@ -1,0 +1,57 @@
+{
+    "back": "Back to the gallery",
+    "more": "More options",
+    "share": "Share link",
+    "addToAlbum": "Add to album",
+    "fullscreen": "Full screen",
+    "exitFullscreen": "Exit full screen",
+    "loadingOriginal": "Loading full resolution",
+    "filmstrip": "Photos",
+    "filmstripItem": "{name}, photo {position}",
+    "video": {
+        "play": "Play",
+        "pause": "Pause",
+        "position": "Position in the video",
+        "mute": "Mute",
+        "unmute": "Turn sound on",
+        "fullscreen": "Full screen"
+    },
+    "slideshow": {
+        "start": "Start slideshow",
+        "stop": "Stop slideshow",
+        "pause": "Pause slideshow",
+        "resume": "Resume slideshow",
+        "interval": "Time per photo",
+        "seconds": "{n} s",
+        "controls": "Slideshow"
+    },
+    "info": {
+        "title": "Details",
+        "toggle": "Details",
+        "close": "Close details",
+        "taken": "Taken",
+        "file": "File",
+        "camera": "Camera",
+        "exposure": "Exposure",
+        "aperture": "Aperture",
+        "shutter": "Shutter",
+        "focalLength": "Focal length",
+        "iso": "Sensitivity",
+        "flashFired": "Flash fired",
+        "flashOff": "No flash",
+        "place": "Place",
+        "altitude": "{m} m above sea level",
+        "openMap": "Open in the map",
+        "openStreetMap": "OpenStreetMap",
+        "noCaptureData": "This photo carries no camera or location data."
+    },
+    "kind": {
+        "screenshot": "Screenshot",
+        "selfie": "Selfie",
+        "panorama": "Panorama",
+        "raw": "RAW",
+        "live": "Motion photo",
+        "animated": "Animated",
+        "scan": "Scan"
+    }
+}

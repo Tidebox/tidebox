@@ -1,0 +1,72 @@
+{
+    "filtered": "File filtrati",
+    "recent": "Recenti",
+    "everything": "Tutti i file",
+    "filters": {
+        "label": "Filtri di ricerca",
+        "clear": "Azzera filtri"
+    },
+    "type": {
+        "label": "Tipo",
+        "any": "Qualsiasi tipo",
+        "folder": "Cartelle",
+        "image": "Immagini",
+        "video": "Video",
+        "audio": "Audio",
+        "pdf": "PDF",
+        "document": "Documenti",
+        "archive": "Archivi",
+        "text": "File di testo"
+    },
+    "date": {
+        "label": "Modificato",
+        "any": "In qualsiasi data",
+        "today": "Oggi",
+        "week": "Ultimi 7 giorni",
+        "month": "Ultimi 30 giorni",
+        "year": "Ultimi 12 mesi",
+        "custom": "Intervallo personalizzato…",
+        "from": "Dal",
+        "to": "Al",
+        "pick": "Scegli le date",
+        "clearRange": "Cancella date"
+    },
+    "size": {
+        "label": "Dimensione",
+        "any": "Qualsiasi dimensione",
+        "small": "Meno di 1 MB",
+        "medium": "1 MB - 100 MB",
+        "large": "100 MB - 1 GB",
+        "huge": "Oltre 1 GB"
+    },
+    "starred": "Solo preferiti",
+    "sort": {
+        "label": "Ordina per",
+        "name": "Nome",
+        "newest": "Più recenti",
+        "oldest": "Meno recenti",
+        "largest": "Più grandi"
+    },
+    "more": {
+        "button": "Mostra altri risultati",
+        "loading": "Caricamento…",
+        "shown": "{n} risultato mostrato | {n} risultati mostrati",
+        "failed": "Non è stato possibile caricare altri risultati."
+    },
+    "noMatchesTitle": "Nessun file corrisponde ai filtri",
+    "noMatchesHint": "Prova altri filtri, oppure azzerali.",
+    "location": {
+        "open": "Apri percorso"
+    },
+    "shared": {
+        "currentTitle": "Questa cartella ha un link pubblico",
+        "insideTitle": "Questa cartella si trova dentro “{name}”, che ha un link pubblico",
+        "hint": "Chiunque abbia il link può vedere i file che metti qui.",
+        "showFolder": "Mostra cartella condivisa",
+        "manage": "Gestisci link"
+    },
+    "header": {
+        "clear": "Cancella ricerca",
+        "shortcut": "Premi / per cercare"
+    }
+}

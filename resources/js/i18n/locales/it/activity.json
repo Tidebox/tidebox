@@ -1,0 +1,63 @@
+{
+    "label": "Attività degli altri dispositivi",
+    "pill": {
+        "uploading": "{name} · {percent}",
+        "done": "{n} file da {name} | {n} file da {name}",
+        "problem": "{name}: qualcosa non è andato",
+        "more": "+{n}"
+    },
+    "source": {
+        "device": "{name}",
+        "deviceUnknown": "Un dispositivo",
+        "link": "Link di caricamento: {name}",
+        "linkUnknown": "Un link di caricamento",
+        "browser": "{name}",
+        "browserUnknown": "Un browser",
+        "otherTab": "Un'altra scheda di questo browser"
+    },
+    "batch": {
+        "uploading": "Caricamento da {name}",
+        "uploaded": "Caricato da {name}",
+        "uploadingLink": "Link di caricamento: {name}",
+        "progress": "{done} di {total} file, {percent} | {done} di {total} file, {percent}",
+        "stalled": "In pausa, in attesa di {name}",
+        "speed": "{speed}/s",
+        "summary": "{n} file caricato in “{folder}” | {n} file caricati in “{folder}”",
+        "summaryRoot": "{n} file caricato in File | {n} file caricati in File",
+        "summaryMany": "{n} file caricato | {n} file caricati",
+        "summaryFailures": "{done} caricati, {failed} non riusciti",
+        "allFailed": "Il caricamento non è riuscito | {n} caricamenti non riusciti",
+        "allCancelled": "Annullato",
+        "openFolder": "Apri la cartella",
+        "showFiles": "Mostra i file",
+        "hideFiles": "Nascondi i file",
+        "moreFiles": "Altro {n} file non è elencato | Altri {n} file non sono elencati",
+        "dismiss": "Chiudi",
+        "in": "in {folder}"
+    },
+    "file": {
+        "progress": "{received} di {size}",
+        "stalled": "In pausa a {received} di {size}",
+        "created": "Caricato",
+        "replaced": "Sostituito, il contenuto precedente ora è una versione",
+        "renamed": "Salvato con un altro nome",
+        "unchanged": "Già aggiornato",
+        "skipped": "Saltato, il nome esiste",
+        "cancelled": "Annullato",
+        "gone": "Interrotto",
+        "failed": "Non riuscito: {reason}",
+        "error": "Bloccato: {reason}"
+    },
+    "reasons": {
+        "checksum_mismatch": "i dati ricevuti non corrispondono al file sul dispositivo",
+        "precondition_failed": "nel frattempo il file è cambiato sul server",
+        "unknown": "errore sconosciuto"
+    },
+    "toast": {
+        "done": "{name} ha caricato {n} file | {name} ha caricato {n} file",
+        "doneWithFailures": "{name}: {done} caricati, {failed} non riusciti",
+        "failed": "{name}: il caricamento non è riuscito | {name}: {n} caricamenti non riusciti",
+        "open": "Apri"
+    },
+    "rootFolder": "File"
+}

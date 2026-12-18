@@ -1,0 +1,33 @@
+{
+    "summary": "Sort: {column}, {order}",
+    "sortBy": "Sort by",
+    "direction": "Order",
+    "headerHint": "Sort by {column}: {order}",
+    "by": {
+        "name": "Name",
+        "size": "Size",
+        "date": "Last modified"
+    },
+    "order": {
+        "name": {
+            "asc": "A to Z",
+            "desc": "Z to A"
+        },
+        "size": {
+            "asc": "Smallest first",
+            "desc": "Largest first"
+        },
+        "date": {
+            "asc": "Oldest first",
+            "desc": "Newest first"
+        }
+    },
+    "window": {
+        "showing": "Showing {shown} of {total}",
+        "more": "Show more"
+    },
+    "truncated": {
+        "title": "Showing the first {shown} of {total} items",
+        "hint": "There are more items here than can be listed at once. The ones shown are the first by name; sorting and Select all work on these only. Use search to reach the others, or split them into subfolders."
+    }
+}

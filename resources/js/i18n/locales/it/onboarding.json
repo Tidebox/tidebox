@@ -1,0 +1,73 @@
+{
+    "back": "Indietro",
+    "next": "Avanti",
+    "finish": "Fine, apri i miei file",
+    "skipAll": "Salta tutto",
+    "copy": "Copia",
+    "copied": "Copiato",
+    "steps": {
+        "progress": "Passo {current} di {total} · {name}",
+        "welcome": "Benvenuto",
+        "account": "Account",
+        "security": "Sicurezza",
+        "features": "Funzioni",
+        "devices": "Dispositivi"
+    },
+    "welcome": {
+        "headTitle": "Benvenuto",
+        "title": "Benvenuto in Tidebox",
+        "text": "Due scelte veloci prima di creare il tuo account. Puoi cambiarle più avanti.",
+        "language": "Lingua",
+        "timezone": "Fuso orario",
+        "timezoneHint": "Serve per le date delle foto e gli album automatici. Abbiamo proposto quello del tuo browser."
+    },
+    "setup": {
+        "headTitle": "Primo avvio",
+        "title": "Il tuo account",
+        "description": "Tidebox ha un solo account: il tuo. Con questo entri dal browser, dall'app e da WebDAV.",
+        "emailHint": "Serve solo per accedere: Tidebox non manda email.",
+        "submit": "Crea l'account",
+        "lockedTitle": "Serve il link di installazione",
+        "lockedText": "Per creare l'account apri il link che l'installazione ha mostrato alla fine. Se non lo trovi più, sul server, nella cartella di Tidebox, esegui:"
+    },
+    "security": {
+        "title": "Proteggi l'accesso",
+        "text": "Facoltativo. Una passkey ti fa entrare con l'impronta o il PIN del dispositivo, senza password. La verifica in 2 passaggi chiede anche un codice dal telefono."
+    },
+    "features": {
+        "title": "Scegli come funziona",
+        "text": "Facoltativo: valgono per tutto il server e le cambi quando vuoi.",
+        "ml": "Ricerca intelligente nelle foto",
+        "mlHint": "Cerca le foto per quello che mostrano e trova gli scatti simili. Gira sul tuo server.",
+        "mlMissing": "Non è installata su questo server. Si aggiunge rilanciando l'installazione o seguendo la guida del servizio ML.",
+        "trash": "Cestino",
+        "trashHint": "Dopo quanto tempo i file nel cestino vengono eliminati per sempre.",
+        "days": "{n} giorno | {n} giorni",
+        "versions": "Versioni dei file",
+        "versionsHint": "Quando un file viene sovrascritto, Tidebox tiene le versioni precedenti. Occupano spazio.",
+        "noVersions": "Nessuna",
+        "keepVersions": "{n} versione | {n} versioni"
+    },
+    "devices": {
+        "title": "Collega i tuoi dispositivi",
+        "text": "Facoltativo. Il telefono si abbina con un QR; il computer si collega come unità di rete (WebDAV).",
+        "computer": "Dal computer",
+        "computerHint": "Esplora risorse, Finder, rclone e altri programmi si collegano con questo indirizzo.",
+        "davUser": "Utente: {user}",
+        "passwords": "Crea una password per il computer",
+        "passwordsHint": "Ogni programma usa una password sua, non quella del tuo account."
+    },
+    "firstSteps": {
+        "title": "Primi passi",
+        "progress": "{done} di {total} fatti",
+        "close": "Chiudi",
+        "files": "Carica i tuoi file",
+        "filesHint": "Scegli i file da questo dispositivo, oppure trascinali qui.",
+        "phone": "Collega il telefono",
+        "phoneHint": "Backup delle foto e file sempre con te.",
+        "computer": "Collega il computer",
+        "computerHint": "Come unità di rete, con WebDAV.",
+        "security": "Proteggi l'accesso",
+        "securityHint": "Passkey o verifica in 2 passaggi."
+    }
+}

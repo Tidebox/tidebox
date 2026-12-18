@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="tb-tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b8a93"/>
+      <stop offset="0.55" stop-color="#006a71"/>
+      <stop offset="1" stop-color="#00525a"/>
+    </linearGradient>
+  </defs>
+
+  <rect data-part="tile" x="0" y="0" width="512" height="512" rx="116" fill="url(#tb-tile)"/>
+
+  <g data-part="glyph">
+    <path d="M112 174 C160 134 208 134 256 174 C304 214 352 214 400 174"
+          fill="none" stroke="#ffffff" stroke-width="56" stroke-linecap="round"/>
+
+    <path d="M256 174 V380" fill="none" stroke="#ffffff" stroke-width="56" stroke-linecap="round"/>
+
+    <circle cx="368" cy="364" r="30" fill="#f9ba6e"/>
+  </g>
+</svg>

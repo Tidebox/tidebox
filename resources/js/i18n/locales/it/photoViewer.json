@@ -1,0 +1,57 @@
+{
+    "back": "Torna alla galleria",
+    "more": "Altre opzioni",
+    "share": "Condividi link",
+    "addToAlbum": "Aggiungi all'album",
+    "fullscreen": "Schermo intero",
+    "exitFullscreen": "Esci da schermo intero",
+    "loadingOriginal": "Caricamento alla piena risoluzione",
+    "filmstrip": "Foto",
+    "filmstripItem": "{name}, foto {position}",
+    "video": {
+        "play": "Riproduci",
+        "pause": "Pausa",
+        "position": "Posizione nel video",
+        "mute": "Disattiva audio",
+        "unmute": "Attiva audio",
+        "fullscreen": "Schermo intero"
+    },
+    "slideshow": {
+        "start": "Avvia presentazione",
+        "stop": "Termina presentazione",
+        "pause": "Metti in pausa la presentazione",
+        "resume": "Riprendi la presentazione",
+        "interval": "Durata di ogni foto",
+        "seconds": "{n} s",
+        "controls": "Presentazione"
+    },
+    "info": {
+        "title": "Dettagli",
+        "toggle": "Dettagli",
+        "close": "Chiudi dettagli",
+        "taken": "Scatto",
+        "file": "File",
+        "camera": "Fotocamera",
+        "exposure": "Esposizione",
+        "aperture": "Diaframma",
+        "shutter": "Tempo",
+        "focalLength": "Focale",
+        "iso": "Sensibilità",
+        "flashFired": "Flash scattato",
+        "flashOff": "Senza flash",
+        "place": "Luogo",
+        "altitude": "{m} m sul livello del mare",
+        "openMap": "Apri nella mappa",
+        "openStreetMap": "OpenStreetMap",
+        "noCaptureData": "Questa foto non contiene dati della fotocamera o della posizione."
+    },
+    "kind": {
+        "screenshot": "Screenshot",
+        "selfie": "Selfie",
+        "panorama": "Panorama",
+        "raw": "RAW",
+        "live": "Foto in movimento",
+        "animated": "Animata",
+        "scan": "Scansione"
+    }
+}

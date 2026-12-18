@@ -1,0 +1,20 @@
+{
+    "cancel": "Cancel",
+    "create": "Create",
+    "delete": "Delete",
+    "download": "Download",
+    "upload": "Upload",
+    "save": "Save",
+    "close": "Close",
+    "done": "Done",
+    "rename": "Rename",
+    "share": "Share",
+    "restore": "Restore",
+    "loading": "Loading…",
+    "error": "Something went wrong",
+    "name": "Name",
+    "size": "Size",
+    "modified": "Modified",
+    "actions": "Actions",
+    "back": "Back"
+}

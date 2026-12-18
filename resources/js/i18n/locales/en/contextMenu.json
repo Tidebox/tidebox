@@ -1,0 +1,17 @@
+{
+    "label": "Context menu",
+    "cut": "Cut",
+    "copy": "Copy",
+    "paste": "Paste",
+    "selectAll": "Select all",
+    "open": "Open",
+    "openInNewTab": "Open in new tab",
+    "copyLink": "Copy link",
+    "openImage": "Open image in new tab",
+    "back": "Back",
+    "forward": "Forward",
+    "reload": "Reload",
+    "newFolder": "New folder",
+    "upload": "Upload files",
+    "details": "Details"
+}

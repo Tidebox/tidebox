@@ -1,0 +1,155 @@
+{
+    "nav": "Duplicati",
+    "title": "Duplicati",
+    "subtitle": "Copie dello stesso file, della stessa foto, video o documento",
+    "storageLink": "Trova duplicati",
+    "summary": {
+        "reclaimable": "Spazio che puoi liberare",
+        "groups": "{n} gruppo | {n} gruppi",
+        "files": "{n} file in totale | {n} file in totale",
+        "trashHint": "Le copie che scarti finiscono nel cestino. Il loro spazio si libera quando svuoti il cestino, o in automatico dopo {days} giorni.",
+        "trashHintNoRetention": "Le copie che scarti finiscono nel cestino. Il loro spazio si libera quando svuoti il cestino."
+    },
+    "unchecked": {
+        "title": "{n} file non è ancora confrontato | {n} file non sono ancora confrontati",
+        "hint": "I duplicati si trovano tramite checksum, e questi file sono stati salvati prima che i checksum esistessero.",
+        "large": "{n} di questi supera 1 GB: solo il comando sul server \"php artisan tidebox:checksum\" lo elabora. | {n} di questi superano 1 GB: solo il comando sul server \"php artisan tidebox:checksum\" li elabora.",
+        "compute": "Calcola checksum",
+        "continue": "Continua",
+        "computing": "Calcolo in corso…",
+        "done": "Checksum calcolato per {n} file. | Checksum calcolati per {n} file.",
+        "partial": "Checksum calcolati per {hashed} file; ne mancano {remaining}.",
+        "failed": "{n} file non è leggibile (mancante o danneggiato); esegui tidebox:fsck sul server. | {n} file non sono leggibili (mancanti o danneggiati); esegui tidebox:fsck sul server.",
+        "busy": "I checksum sono già in calcolo in un'altra scheda. Riprova tra un momento.",
+        "unavailable": "Lo spazio di archiviazione non è disponibile in questo momento. Riprova più tardi.",
+        "error": "Non è stato possibile calcolare i checksum."
+    },
+    "filter": {
+        "label": "Dimensione di ogni copia",
+        "any": "Qualsiasi dimensione",
+        "atLeast": "Almeno {size}"
+    },
+    "empty": {
+        "title": "Nessun duplicato",
+        "hintFiltered": "Nessun file identico di questa dimensione. Prova una dimensione minore.",
+        "tiers": {
+            "identical": "Ogni file è salvato una volta sola.",
+            "photos": "Nessuna foto salvata più volte in file diversi (ridimensionata, ricompressa o convertita).",
+            "similar": "Nessuna serie di scatti simili: foto della stessa scena fatte a pochi minuti di distanza.",
+            "videos": "Nessun video salvato più volte in formati diversi.",
+            "documents": "Nessun documento con lo stesso testo salvato in file diversi.",
+            "bursts": "Nessuna raffica: serie di scatti fatti a pochi secondi l'uno dall'altro."
+        }
+    },
+    "group": {
+        "copies": "{n} copia | {n} copie",
+        "eachSize": "{size} ciascuna",
+        "frees": "libera {size}",
+        "more": "Sono mostrate {shown} di {total} copie. Risolvi questo gruppo e le altre ricompariranno.",
+        "keepSuggested": "Tieni la consigliata",
+        "keepAll": "Tienile tutte",
+        "keepAllHint": "Tieni ogni scatto del gruppo e non proporlo più",
+        "dismissed": "Tenute così. Questo gruppo non viene più proposto."
+    },
+    "member": {
+        "root": "File",
+        "shared": "Condiviso",
+        "sharedVia": "Nella cartella condivisa \"{name}\"",
+        "suggested": "Consigliata",
+        "keep": "Tieni questa",
+        "keepHint": "Tieni questa copia e sposta le altre del gruppo nel cestino",
+        "trashOne": "Sposta questa copia nel cestino",
+        "download": "Scarica",
+        "why": "Perché è consigliata",
+        "quality": "Qualità {n}",
+        "qualityHint": "Nitidezza ed esposizione misurate sulla foto, da 0 a 100"
+    },
+    "confirm": {
+        "title": "Spostare nel cestino copie condivise?",
+        "message": "{n} delle copie da spostare nel cestino è raggiungibile con un link pubblico. Il link smette di funzionare finché la copia non viene ripristinata dal cestino. | {n} delle copie da spostare nel cestino sono raggiungibili con un link pubblico. Quei link smettono di funzionare finché le copie non vengono ripristinate dal cestino.",
+        "list": "Copie condivise:",
+        "confirm": "Sposta nel cestino"
+    },
+    "resolved": "{n} copia spostata nel cestino ({size}). | {n} copie spostate nel cestino ({size}).",
+    "nothingMoved": "Niente da spostare: quelle copie erano già nel cestino.",
+    "undo": "Annulla",
+    "restored": "Copie ripristinate.",
+    "restoreFailed": "Non è stato possibile ripristinare le copie. Sono nel cestino.",
+    "errors": {
+        "generic": "Non è stato possibile spostare le copie nel cestino. Ricarica la pagina e riprova."
+    },
+    "pagination": {
+        "label": "Pagine",
+        "page": "Pagina {page} di {last}",
+        "previous": "Pagina precedente",
+        "next": "Pagina successiva"
+    },
+    "tiers": {
+        "label": "Tipi di duplicati",
+        "identical": "Identici",
+        "photos": "Stessa foto",
+        "similar": "Scatti simili",
+        "videos": "Stesso video",
+        "documents": "Stesso documento",
+        "bursts": "Raffiche"
+    },
+    "apply": {
+        "button": "Applica i consigli",
+        "title": "Applicare i consigli?",
+        "message": "In {n} gruppo di questa pagina si tiene la copia consigliata e le altre vanno nel cestino ({size}). | In {n} gruppi di questa pagina si tiene la copia consigliata e le altre vanno nel cestino ({size}).",
+        "confirm": "Applica",
+        "bursts": {
+            "button": "Pulisci queste raffiche",
+            "title": "Pulire le raffiche?",
+            "message": "In {n} raffica di questa pagina restano gli scatti da tenere e gli altri vanno nel cestino ({size}). | In {n} raffiche di questa pagina restano gli scatti da tenere e gli altri vanno nel cestino ({size}).",
+            "confirm": "Pulisci"
+        }
+    },
+    "reasons": {
+        "shared": "Condivisa",
+        "starred": "Preferita",
+        "resolution": "Risoluzione più alta",
+        "original": "Originale",
+        "camera": "Con dati della fotocamera",
+        "location": "Con posizione",
+        "quality": "Meno compressa",
+        "oldest": "La più vecchia",
+        "sharpest": "La più nitida",
+        "exposure": "Esposta bene",
+        "best_quality": "Qualità migliore"
+    },
+    "notes": {
+        "lower_resolution": "Risoluzione più bassa",
+        "recompressed": "Ricompressa",
+        "messaging": "Da app di messaggistica",
+        "copy_name": "Nome da copia",
+        "no_location": "Senza posizione",
+        "blurry": "Mossa o sfocata",
+        "less_sharp": "Meno nitida",
+        "dark": "Troppo scura",
+        "bright": "Troppo chiara"
+    },
+    "unprinted": {
+        "title": "{n} file non è ancora analizzato | {n} file non sono ancora analizzati",
+        "hint": "Foto, video e documenti si analizzano da soli ogni 10 minuti, per le copie non identiche e per nitidezza ed esposizione delle foto; puoi anche farlo adesso.",
+        "action": "Analizza ora",
+        "working": "Analisi in corso…",
+        "done": "{n} file analizzato. | {n} file analizzati.",
+        "partial": "{done} file analizzati; ne mancano {remaining}.",
+        "busy": "L'analisi è già in corso in un'altra scheda. Riprova tra un momento.",
+        "error": "Non è stato possibile analizzare i file."
+    },
+    "similarHint": "Foto diverse della stessa scena, scattate a pochi minuti l'una dall'altra: scegli tu quali tenere. Le trova il servizio di analisi delle foto.",
+    "bursts": {
+        "hint": "Scatti fatti a pochi secondi l'uno dall'altro. Ti consigliamo il più nitido e meglio esposto; tocca uno scatto per tenerlo anche lui o per lasciarlo andare. Gli scatti che lasci vanno nel cestino.",
+        "title": "{n} scatto | {n} scatti",
+        "best": "Migliore",
+        "keepBest": "Tieni il migliore, cestina {n}",
+        "keepSome": "Tieni {kept}, cestina {n}",
+        "keepAll": "Tieni tutti gli scatti",
+        "keep": "Tieni questo scatto",
+        "kept": "Da tenere",
+        "trashed": "Nel cestino",
+        "lastKept": "Ogni raffica tiene almeno uno scatto."
+    }
+}

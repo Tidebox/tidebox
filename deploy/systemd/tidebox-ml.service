@@ -1,0 +1,31 @@
+# tidebox-ml: the optional machine-learning service (docs/ml.md).
+# Installed from ml/ into a virtualenv:
+#   python3 -m venv /opt/tidebox-ml && /opt/tidebox-ml/bin/pip install /opt/cloudspace/ml
+# Settings in /etc/tidebox-ml.env (mode 0640): TIDEBOX_ML_TOKEN=..., the same
+# value as TIDEBOX_ML_TOKEN in Tidebox's .env.
+[Unit]
+Description=Tidebox ML service
+After=network.target
+
+[Service]
+Type=simple
+User=cloudspace
+Group=cloudspace
+EnvironmentFile=/etc/tidebox-ml.env
+Environment=TIDEBOX_ML_HOST=127.0.0.1
+Environment=TIDEBOX_ML_PORT=8091
+Environment=TIDEBOX_ML_MODELS_DIR=/var/lib/tidebox-ml/models
+ExecStart=/opt/tidebox-ml/bin/tidebox-ml
+Restart=on-failure
+RestartSec=5
+Nice=10
+MemoryMax=2G
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+StateDirectory=tidebox-ml
+ReadWritePaths=/var/lib/tidebox-ml
+
+[Install]
+WantedBy=multi-user.target

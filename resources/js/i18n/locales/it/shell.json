@@ -1,0 +1,61 @@
+{
+    "skipToContent": "Vai al contenuto",
+    "brand": {
+        "tagline": "Storage self-hosted",
+        "home": "Tidebox, vai ai tuoi file"
+    },
+    "sidebar": {
+        "label": "Barra laterale",
+        "open": "Apri il menu",
+        "close": "Chiudi il menu",
+        "collections": "Raccolte",
+        "cleanup": "Pulizia",
+        "quickAccess": "Accesso rapido",
+        "allStarred": "Tutti i preferiti"
+    },
+    "upload": {
+        "button": "Carica file"
+    },
+    "search": {
+        "label": "Cerca nei file",
+        "placeholder": "Cerca file…",
+        "filters": "Filtri"
+    },
+    "storage": {
+        "label": "Spazio",
+        "usedOfQuota": "{used} / {quota}",
+        "freeOnDisk": "{free} liberi su disco",
+        "almostFull": "Quasi pieno, restano {free}",
+        "full": "Spazio esaurito"
+    },
+    "account": {
+        "settings": "Impostazioni account",
+        "logout": "Esci",
+        "menu": "Account",
+        "changeAvatar": "Cambia avatar"
+    },
+    "toasts": {
+        "label": "Notifiche",
+        "shareCreated": "Link di condivisione creato"
+    },
+    "avatar": {
+        "title": "Il tuo avatar",
+        "description": "Scegli un'icona e un colore, carica un'immagine o usa una delle tue foto.",
+        "tabs": {
+            "icon": "Icona",
+            "upload": "Carica",
+            "photos": "Dalle mie foto"
+        },
+        "color": "Colore",
+        "defaultColor": "Colore del tema",
+        "icon": "Icona",
+        "initial": "Iniziale del nome",
+        "uploadPick": "Scegli un'immagine",
+        "uploadAnother": "Scegli un'altra immagine",
+        "uploadHint": "Oppure trascinala qui. Verrà ritagliata al centro, in un quadrato.",
+        "noPhotos": "Nessuna foto con anteprima.",
+        "morePhotos": "Mostra altre",
+        "photosFailed": "Impossibile caricare le foto.",
+        "failed": "Impossibile salvare l'avatar."
+    }
+}

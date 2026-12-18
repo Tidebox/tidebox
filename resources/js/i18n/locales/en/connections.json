@@ -1,0 +1,132 @@
+{
+    "nav": "Connections",
+    "title": "Connections",
+    "description": "Your paired phones, the Android app and the programs that open your files over WebDAV.",
+    "tabs": {
+        "phones": "Phones",
+        "webdav": "Computers and WebDAV"
+    },
+    "appPasswords": {
+        "title": "App passwords",
+        "description": "Give every computer, phone or program that connects over WebDAV its own password. Each one can be revoked without touching the others.",
+        "independent": "App passwords are separate from your account password: changing the account password does not revoke them, and two-factor codes and passkeys are never asked for. To cut a device off, revoke its app password here.",
+        "count": "{count} of {max} used",
+        "emptyTitle": "No app passwords yet",
+        "emptyText": "Create one to connect a computer or a phone.",
+        "add": "New app password",
+        "limitReached": "You have reached the limit of {max} app passwords. Revoke one you no longer use to create another.",
+        "lost": "The app password was created, but it could not be shown. Revoke it and create a new one.",
+        "form": {
+            "label": "Name",
+            "placeholder": "For example Laptop or Phone",
+            "help": "Name it after the device or program that will use it, so you know which one to revoke later.",
+            "submit": "Create password",
+            "submitting": "Creating…",
+            "cancel": "Cancel"
+        },
+        "item": {
+            "hint": "Starts with {hint}",
+            "created": "Created {when}",
+            "lastUsed": "Last used {when}",
+            "neverUsed": "Never used",
+            "from": "from {ip}",
+            "revoke": "Revoke {name}"
+        },
+        "revoke": {
+            "title": "Revoke app password",
+            "text": "Revoke “{name}”? The device or program that uses it will be refused from its next request on, and will need a new app password to connect again. Your files are not touched.",
+            "confirm": "Revoke",
+            "confirming": "Revoking…",
+            "cancel": "Cancel"
+        }
+    },
+    "created": {
+        "title": "App password created",
+        "description": "This is the password for “{name}”. Copy it now: it is shown only this once and cannot be read again later.",
+        "secret": "App password",
+        "username": "Username",
+        "url": "Server address",
+        "copy": "Copy",
+        "copied": "Copied",
+        "copySecret": "Copy the app password",
+        "copyUsername": "Copy the username",
+        "copyUrl": "Copy the server address",
+        "copyFailed": "Could not copy. Select the text and copy it by hand.",
+        "format": "Dashes and capital letters do not matter when you type it.",
+        "done": "I have saved it"
+    },
+    "guide": {
+        "title": "Connect a device",
+        "description": "Any program that speaks WebDAV can open your files as a network drive or keep a folder in sync. It needs three things.",
+        "url": "Server address",
+        "username": "Username",
+        "password": "Password",
+        "passwordValue": "One of the app passwords above",
+        "passwordHint": "Never your account password: the server does not accept it here.",
+        "copy": "Copy",
+        "copied": "Copied",
+        "copyUrl": "Copy the server address",
+        "copyUsername": "Copy the username",
+        "disabled": "WebDAV is switched off on this server, so devices cannot connect right now. App passwords can still be created and revoked.",
+        "notAvailable": "This server does not answer WebDAV yet. You can already create app passwords: they start working as soon as it does.",
+        "insecure": "You opened Tidebox over plain http. Windows and Android refuse to send a password that way: open Tidebox through its https address and use the server address shown there.",
+        "lockout": "After 20 wrong passwords in five minutes the server refuses every attempt from that device for a few minutes.",
+        "clientsTitle": "How to set it up",
+        "clients": {
+            "windows": {
+                "name": "Windows",
+                "text": "In File Explorer open This PC and choose Map network drive. Paste the server address, tick “Connect using different credentials”, then enter the username and an app password.",
+                "notes": {
+                    "https": "Windows sends the password only to an https address. With an http address the drive keeps asking for the password and never connects.",
+                    "netUse": "You can also map the drive from a Command Prompt. Windows asks for the app password; Z: can be any free drive letter.",
+                    "sizeLimit": "The built-in client refuses files larger than about 50 MB. To raise the limit to 4 GB, run this in a Command Prompt opened as administrator, then restart the computer. For even larger files use rclone or WinSCP.",
+                    "names": "Windows cannot show names that contain {chars} or end with a dot or a space. Such files stay safe on the server, but File Explorer may leave them out or fail to open them: rename them in Tidebox."
+                }
+            },
+            "macos": {
+                "name": "macOS",
+                "text": "In the Finder choose Go, then Connect to Server. Paste the server address, pick Registered User and enter the username and an app password.",
+                "notes": {
+                    "tags": "Finder tags, labels and other extra information Finder attaches to files are not kept on the server.",
+                    "reconnect": "To connect again automatically after a restart, add the mounted drive to System Settings, General, Login Items."
+                }
+            },
+            "linux": {
+                "name": "Linux",
+                "text": "In GNOME Files press Ctrl+L and enter {address}. Enter the username and an app password when asked.",
+                "notes": {
+                    "bookmark": "While the drive is open in Files, press Ctrl+D to keep it in the sidebar.",
+                    "kde": "In KDE the address starts with webdavs instead of davs; the rest is the same."
+                }
+            },
+            "android": {
+                "name": "Android",
+                "text": "Android has no WebDAV client of its own. Install a file manager or sync app that supports WebDAV, add a WebDAV account and enter the server address, the username and an app password."
+            },
+            "ios": {
+                "name": "iPhone and iPad",
+                "text": "The Files app does not connect to WebDAV. Install an app that does, add a WebDAV server and enter the server address, the username and an app password."
+            },
+            "rclone": {
+                "name": "rclone",
+                "text": "Run rclone config and create a remote of type webdav with vendor owncloud: the server address is the url, the username the user, an app password the pass. Do not pick vendor other: rclone then cannot keep modification times and misses edits that keep the size of a file. rclone bisync can keep a folder in sync both ways (see docs/desktop-sync.md)."
+            }
+        },
+        "copyCommand": "Copy the command",
+        "locks": "Office, LibreOffice and macOS lock a document while it is open, so another device opens it read-only. If a program crashes, its lock ends by itself within 30 minutes.",
+        "hiddenFiles": "The lock and metadata files these programs write next to yours ({patterns}) are kept out of your files and deleted a day after they were last written."
+    },
+    "androidApp": {
+        "title": "Android app",
+        "description": "Install Tidebox on an Android phone by hand once: from then on the app finds and installs its updates by itself.",
+        "version": "Version {version}",
+        "published": "Published {when}",
+        "download": "Download the APK",
+        "notes": "What is new",
+        "checksum": "SHA-256",
+        "copyChecksum": "Copy the SHA-256",
+        "copied": "Copied",
+        "install": "Open the file on the phone and allow installing apps from the browser or file manager when Android asks. Then pair it with “Pair a phone” above.",
+        "none": "No version of the app has been published on this server yet."
+    }
+}

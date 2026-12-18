@@ -1,0 +1,98 @@
+{
+    "nav": "Intelligenza",
+    "navHint": "Ricerca, testo nelle foto, volti",
+    "title": "Intelligenza",
+    "subtitle": "Analisi delle foto con il servizio ML opzionale: ricerca per contenuto, testo nelle immagini, volti. Tutto gira sul tuo server.",
+    "state": {
+        "disabled": "Non configurato",
+        "ok": "Attivo",
+        "unreachable": "Non raggiungibile",
+        "unauthorized": "Token non accettato",
+        "incompatible": "Versione non compatibile",
+        "resting": "In pausa dopo errori ripetuti",
+        "undefined": "Stato sconosciuto"
+    },
+    "check": "Controlla di nuovo",
+    "checkOk": "Il servizio risponde",
+    "saveError": "Non è stato possibile salvare. Riprova.",
+    "setup": {
+        "title": "Come attivarlo",
+        "step1": "Installa il servizio, nella cartella ml/ di Tidebox:",
+        "step2": "Prepara il modello, una volta sola (scarica circa 2 GB e richiede qualche minuto):",
+        "step3": "Crea un token segreto e scrivilo, con l'indirizzo, nel .env di Tidebox:",
+        "step4": "Avvia il servizio nello stesso terminale, che conosce il token. Per tenerlo sempre acceso usa systemd o Docker (docs/ml.md).",
+        "step5": "Torna qui e premi «Controlla di nuovo». Le foto vengono analizzate in background, qualche minuto alla volta.",
+        "shell": "Shell",
+        "detected": "rilevata",
+        "copy": "Copia",
+        "copied": "Copiato",
+        "docs": "Docker, systemd e tutte le opzioni sono in docs/ml.md.",
+        "docker": {
+            "step1": "Sul server, nella cartella dell'installazione (quella con ./tidebox, di solito ~/tidebox o /opt/tidebox), accendila: scarica il modello (circa 630 MB, controllato) e avvia il servizio.",
+            "step2": "Se ./tidebox non conosce «ml», è di un'installazione più vecchia: aggiornalo rilanciando l'installer, che non tocca né i file né le impostazioni, poi ripeti il passo 1.",
+            "step3": "Torna qui e premi «Controlla di nuovo». Le foto vengono analizzate in background, qualche minuto alla volta. Per spegnerla: ./tidebox ml off.",
+            "docs": "Uno stack Docker fatto a mano, senza l'installer, si configura come in docs/ml.md."
+        }
+    },
+    "tasksTitle": "Cosa analizzare",
+    "tasksHint": "Puoi cambiare idea quando vuoi: spegnere un'analisi non cancella quelle già fatte.",
+    "tasks": {
+        "clip": {
+            "title": "Ricerca per contenuto",
+            "text": "Cerca le foto per quello che mostrano («spiaggia», «cane») e trova gli scatti simili tra i doppioni."
+        },
+        "ocr": {
+            "title": "Testo nelle immagini",
+            "text": "Legge il testo di screenshot, scansioni e scontrini, così puoi cercarlo."
+        },
+        "faces": {
+            "title": "Volti",
+            "text": "Trova i volti e li raggruppa per persona. Spento finché non lo accendi tu."
+        }
+    },
+    "taskComing": "In arrivo in un prossimo aggiornamento",
+    "taskMissingModels": "Modelli non ancora scaricati nel servizio",
+    "taskNotAllowed": "Disattivato su questa installazione (TIDEBOX_ML_TASKS)",
+    "pause": "Metti in pausa l'analisi",
+    "pauseHint": "Le foto nuove restano in coda finché non riprendi.",
+    "progressTitle": "Avanzamento",
+    "photos": "Nessuna foto da analizzare | {n} foto da analizzare | {n} foto da analizzare",
+    "counts": "{done} analizzate · {pending} in coda",
+    "failed": "{n} non riuscita | {n} non riuscita | {n} non riuscite",
+    "reset": {
+        "action": "Rianalizza",
+        "title": "Rianalizzare tutto per «{task}»?",
+        "text": "Le analisi fatte finora per questa funzione vengono dimenticate e ogni foto torna in coda. Le foto non vengono toccate.",
+        "confirm": "Rianalizza",
+        "done": "Tutte le foto torneranno in analisi per «{task}»",
+        "facesNote": "Le persone con un nome e quelle nascoste restano, e i loro volti nuovi le ritrovano."
+    },
+    "privacy": "Le foto non lasciano mai il tuo server: il servizio gira accanto a Tidebox e riceve solo un'anteprima ridotta.",
+    "version": "tidebox-ml {version}",
+    "countsWaiting": "{done} analizzate · {pending} in attesa che la funzione arrivi nel servizio",
+    "live": {
+        "running": "In corso",
+        "updated": "aggiornato alle {time}",
+        "paused": "In pausa",
+        "done": "Tutto analizzato"
+    },
+    "eta": "circa {time} alla fine, al ritmo dell'ultima ora",
+    "duration": {
+        "lessMinute": "meno di un minuto",
+        "minutes": "{n} min",
+        "hoursMinutes": "{h} h {m} min",
+        "hours": "{h} h",
+        "days": "{n} giorno | {n} giorni"
+    },
+    "history": {
+        "title": "Foto analizzate nel tempo",
+        "ranges": {
+            "day": "24 ore",
+            "week": "7 giorni",
+            "month": "30 giorni"
+        },
+        "empty": "Nessuna analisi in questo periodo",
+        "summary": "Nessuna analisi in questo periodo | {n} analisi in questo periodo | {n} analisi in questo periodo"
+    },
+    "openPeople": "Apri Persone"
+}

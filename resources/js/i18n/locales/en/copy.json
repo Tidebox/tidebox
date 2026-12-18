@@ -1,0 +1,45 @@
+{
+    "copyTo": "Copy to…",
+    "duplicate": "Duplicate",
+    "duplicating": "Duplicating…",
+    "titleOne": "Copy “{name}”",
+    "titleMany": "Copy {n} items",
+    "copyHere": "Copy here",
+    "beingCopied": "being copied",
+    "duplicateNotice": "This is the folder the item is in: the copy will get a numbered name, like “name (2)”. | This is the folder the items are in: the copies will get numbered names, like “name (2)”.",
+    "sharedNotice": "“{name}” is shared with a public link: what you copy here can be seen by anyone who has the link.",
+    "hint": {
+        "keep_both": "Keep both copies the item under a numbered name, like “name (2)”.",
+        "replace": "Replace puts the copy in place of the existing file. The content that was there is kept as an earlier version of the file (unless version history is turned off).",
+        "merge": "Merge copies what is inside the folder into the existing folder. Nothing is removed from either folder."
+    },
+    "summary": {
+        "copied": "1 item copied | {n} items copied",
+        "duplicated": "1 item duplicated | {n} items duplicated",
+        "replaced": "1 file replaced | {n} files replaced",
+        "merged": "1 folder merged | {n} folders merged",
+        "renamed": "1 renamed | {n} renamed",
+        "skipped": "1 skipped | {n} skipped",
+        "nothing": "Nothing was copied."
+    },
+    "queued": "This copy is large: it continues in the background and the list updates when it is done.",
+    "background": {
+        "queued": "A copy of 1 item to “{name}” is waiting to start. | A copy of {n} items to “{name}” is waiting to start.",
+        "running": "Copying 1 item to “{name}” in the background… | Copying {n} items to “{name}” in the background…",
+        "waitingHint": "It starts as soon as the server's background worker picks it up.",
+        "done": "Background copy to “{name}” finished: {summary}",
+        "failed": "The background copy to “{name}” did not complete. {reason}"
+    },
+    "errors": {
+        "quota": "There is not enough room left in your storage for this copy. Nothing was copied.",
+        "no_space": "The disk does not have enough free space for this copy. Nothing was copied.",
+        "copy_failed": "A file could not be read or written while copying. Nothing was copied.",
+        "store_busy": "The storage is busy with maintenance. Nothing was copied: try again in a few minutes.",
+        "storage_unavailable": "The storage is not available right now. Nothing was copied.",
+        "cycle": "A folder cannot be copied into itself or into one of its own subfolders.",
+        "source_invalid": "One of the items no longer exists or is in the trash. Nothing was copied.",
+        "parent_invalid": "The destination folder no longer exists or is in the trash. Nothing was copied.",
+        "name_conflict": "A name was taken while copying. Nothing was copied: try again.",
+        "network": "The server could not be reached. Nothing was copied."
+    }
+}

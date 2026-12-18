@@ -1,0 +1,71 @@
+{
+    "moveTo": "Move to…",
+    "titleOne": "Move “{name}”",
+    "titleMany": "Move {n} items",
+    "chooseDestination": "Choose the destination folder",
+    "moveHere": "Move here",
+    "continue": "Continue",
+    "expand": "Show the folders inside",
+    "collapse": "Hide the folders inside",
+    "currentLocation": "current location",
+    "beingMoved": "being moved",
+    "sharedFolder": "Shared with a public link",
+    "sharedNotice": "“{name}” is shared with a public link: what you move here can be seen by anyone who has the link.",
+    "alreadyThere": "The item is already in this folder. | The items are already in this folder.",
+    "noFolders": "There are no folders yet. Create one below.",
+    "loadFailed": "The folders could not be loaded.",
+    "retry": "Try again",
+    "newFolderIn": "New folder in “{name}”",
+    "conflictsSubtitle": "“{name}” already has an item with this name | “{name}” already has {n} items with these names",
+    "allFiles": "All {n} files",
+    "allFolders": "All {n} folders",
+    "allItems": "All {n} items",
+    "folderExists": "A folder with this name is already there.",
+    "folderInTheWay": "A folder already has this name: both can only be kept side by side.",
+    "fileInTheWay": "A file already has this name: both can only be kept side by side.",
+    "nestedFiles": "Files with the same name inside merged folders",
+    "skippedList": "{names} and {n} more",
+    "policy": {
+        "keep_both": "Keep both",
+        "replace": "Replace",
+        "merge": "Merge",
+        "skip": "Skip"
+    },
+    "hint": {
+        "keep_both": "Keep both moves the item under a numbered name, like “name (2)”.",
+        "replace": "Replace puts the moved file in place of the existing one. The content that was there is kept as an earlier version of the file (unless version history is turned off).",
+        "merge": "Merge moves what is inside the folder into the existing folder. A folder that still holds skipped items stays where it is."
+    },
+    "summary": {
+        "moved": "1 item moved | {n} items moved",
+        "replaced": "1 file replaced | {n} files replaced",
+        "merged": "1 folder merged | {n} folders merged",
+        "renamed": "1 renamed | {n} renamed",
+        "skipped": "1 skipped | {n} skipped",
+        "nothing": "Nothing was moved: the items are already there."
+    },
+    "errors": {
+        "cycle": "A folder cannot be moved into itself or into one of its own subfolders.",
+        "source_invalid": "One of the items no longer exists or is in the trash. The list has been updated.",
+        "parent_invalid": "The destination folder no longer exists or is in the trash. Choose another one.",
+        "name_conflict": "A name was taken while moving. Nothing was moved: try again.",
+        "path_blocked": "A file with this name is already there: a folder cannot have the same name.",
+        "invalid_name": "This name cannot be used.",
+        "slash": "A folder name cannot contain “/”.",
+        "network": "The server could not be reached. Nothing was moved."
+    },
+    "drag": {
+        "count": "1 item | {n} items",
+        "moving": "Moving 1 item to “{name}”… | Moving {n} items to “{name}”…",
+        "copying": "Copying 1 item to “{name}”… | Copying {n} items to “{name}”…",
+        "hint": "Drag items onto a folder or onto the path above to move them; hold Ctrl or Alt to copy."
+    },
+    "recent": "Recent",
+    "recentGone": "\"{name}\" is no longer there: removed from recent folders.",
+    "noDestination": "Choose a folder",
+    "compare": {
+        "incoming": "Incoming",
+        "existing": "Already there",
+        "newer": "newer"
+    }
+}

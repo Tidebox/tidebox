@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <!--
+    Tidebox app icon. Source of every generated icon:
+    node scripts/generate-icons.mjs renders it into public/icons/*.png,
+    public/apple-touch-icon.png, public/favicon.ico and public/favicon.svg.
+    The Android launcher icon (cloudspace-android, res/drawable/ic_launcher_*)
+    draws the same three shapes.
+
+    A "T" monogram whose crossbar is a wave (the tide), with the moon that
+    moves the tides (amber) beside the stem, on the lagoon teal of the
+    palette (docs/design-system.md).
+
+    The generator relies on the two data-part attributes:
+      tile   the background; full-bleed variants (maskable, Apple) set rx to 0
+      glyph  the artwork; full-bleed variants scale it around the centre so
+             it stays inside the maskable safe zone (a circle of 40% radius)
+  -->
+  <defs>
+    <linearGradient id="tb-tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0b8a93"/>
+      <stop offset="0.55" stop-color="#006a71"/>
+      <stop offset="1" stop-color="#00525a"/>
+    </linearGradient>
+  </defs>
+
+  <rect data-part="tile" x="0" y="0" width="512" height="512" rx="116" fill="url(#tb-tile)"/>
+
+  <g data-part="glyph">
+    <!-- the crossbar: one wave of the tide -->
+    <path d="M112 174 C160 134 208 134 256 174 C304 214 352 214 400 174"
+          fill="none" stroke="#ffffff" stroke-width="56" stroke-linecap="round"/>
+
+    <!-- the stem of the T -->
+    <path d="M256 174 V380" fill="none" stroke="#ffffff" stroke-width="56" stroke-linecap="round"/>
+
+    <!-- the moon -->
+    <circle cx="368" cy="364" r="30" fill="#f9ba6e"/>
+  </g>
+</svg>

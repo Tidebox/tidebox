@@ -1,0 +1,122 @@
+{
+    "nav": "Backups",
+    "title": "Backups",
+    "description": "Database dumps, the off-machine copy of your files and the integrity check, in one place.",
+    "alert": {
+        "failed": "The last backup failed",
+        "stale": "Backups are out of date",
+        "failedHint": "The red tile below shows which part failed. Until it is fixed, a disk failure could lose recent changes.",
+        "staleHint": "A part of the backup has not run for a while. The tiles below show which one.",
+        "chipFailed": "Backup failed",
+        "chipStale": "Backup overdue"
+    },
+    "hero": {
+        "ok": "Backups are up to date",
+        "attention": "One part needs a look",
+        "attentionHint": "Backups are running, but a part below is not in order."
+    },
+    "status": {
+        "title": "Parts of the backup",
+        "dump": {
+            "title": "Database dump",
+            "ok": "Last dump {when}",
+            "failed": "The last dump failed {when}",
+            "stale": "Last good dump {when}, older than {hours} hours",
+            "never": "No dump yet. Run one now, or wait for the nightly run at 01:30.",
+            "lastOk": "Last good dump: {when}",
+            "noneOk": "There is no good dump yet.",
+            "detail": "No dumps on the server | One dump on the server, {size} | {n} dumps on the server, {size} in total"
+        },
+        "external": {
+            "title": "Off-machine copy",
+            "ok": "Last successful run {when}",
+            "stale": "Last successful run {when}, older than {hours} hours",
+            "missing": "The host backup has not reported a successful run yet.",
+            "unconfigured": "Not monitored. Set TIDEBOX_BACKUP_EXTERNAL_MARKER to the file your restic job touches after each successful run.",
+            "marker": "Marker file: {path}"
+        },
+        "check": {
+            "title": "Integrity check",
+            "ok": "No problems found {when}",
+            "problems": "Missing or damaged files found {when} | One missing or damaged file found {when} | {n} missing or damaged files found {when}",
+            "problemsHint": "Run php artisan tidebox:fsck on the server for the list, and restore the files from the off-machine copy.",
+            "error": "The last check did not finish ({when})",
+            "never": "No check yet. It runs every Sunday at 05:00 (tidebox:fsck).",
+            "overdue": "Last check {when}, more than a week ago",
+            "detail": "{files} files and {versions} versions checked",
+            "checksums": "contents verified with checksums"
+        },
+        "states": {
+            "ok": "OK",
+            "failed": "Failed",
+            "stale": "Overdue",
+            "never": "Never run",
+            "missing": "No report",
+            "unconfigured": "Not set up",
+            "problems": "Problems",
+            "error": "Error",
+            "overdue": "Overdue"
+        }
+    },
+    "run": {
+        "button": "Run backup now",
+        "running": "Backing up…",
+        "hint": "Dumps the database now. It takes a few seconds; your files are not copied.",
+        "done": "Database backed up ({size})",
+        "unsupported": "This database cannot be dumped from here: only PostgreSQL and SQLite files can."
+    },
+    "errors": {
+        "busy": "Another backup is running. Try again in a minute.",
+        "unsupported": "This database cannot be dumped from here.",
+        "dump_failed": "The database dump failed. The status above shows the error.",
+        "write_failed": "The backup folder cannot be written. The status above shows the error.",
+        "delete_failed": "The dump could not be deleted.",
+        "generic": "Something went wrong. Try again."
+    },
+    "coverage": {
+        "title": "What is backed up where",
+        "dumpHas": "The database dump holds accounts, folders, file names and details, version history, trash, shares, app passwords and devices.",
+        "dumpLacks": "File contents are not in the dump. They live in the blob store, which the host's off-machine backup (restic) has to copy.",
+        "paths": "The host backup must include these two folders:",
+        "blobs": "File contents (blob store)",
+        "backups": "Database dumps and status files",
+        "thumbs": "Thumbnails (optional: they can be generated again)",
+        "noLocal": "The blob store is not on a local disk (disk \"{disk}\"): back it up with the tools of its provider.",
+        "appKey": "Keep the APP_KEY from the .env file in your password manager: without it, the encrypted fields in the dump (such as two-factor secrets) cannot be read. The restore steps are in docs/RESTORE.md.",
+        "copy": "Copy path",
+        "copied": "Copied",
+        "files": "File contents",
+        "appKeyTitle": "Encryption key (APP_KEY)",
+        "pathsTitle": "Folders for the host backup"
+    },
+    "list": {
+        "title": "Database dumps",
+        "keep": "The {keep} newest dumps are kept; older ones are deleted after each backup.",
+        "keepAll": "Every dump is kept until you delete it.",
+        "empty": "No dumps yet.",
+        "emptyHint": "The host runs a backup every night at 01:30, and before every update. You can also run one now.",
+        "rows": "{files} files and folders, {versions} versions, {shares} shares",
+        "download": "Download {name}",
+        "delete": "Delete {name}",
+        "labels": {
+            "manual": "manual",
+            "predeploy": "before update"
+        }
+    },
+    "delete": {
+        "title": "Delete this dump?",
+        "description": "{name} is removed from the server. Copies already made by the off-machine backup are not affected.",
+        "confirm": "Delete",
+        "deleting": "Deleting…",
+        "done": "Dump deleted"
+    },
+    "password": {
+        "title": "Confirm your password",
+        "description": "A dump holds the whole database. Confirm your password to download it.",
+        "label": "Password",
+        "confirm": "Confirm and download",
+        "confirming": "Confirming…",
+        "wrong": "The password is not correct.",
+        "error": "The password could not be confirmed. Try again."
+    }
+}

@@ -1,0 +1,155 @@
+{
+    "nav": "Duplicates",
+    "title": "Duplicates",
+    "subtitle": "Copies of the same file, photo, video or document",
+    "storageLink": "Find duplicates",
+    "summary": {
+        "reclaimable": "Space you can free",
+        "groups": "{n} group | {n} groups",
+        "files": "{n} file in total | {n} files in total",
+        "trashHint": "The copies you let go move to the trash. Their space is freed when the trash is emptied, or automatically after {days} days.",
+        "trashHintNoRetention": "The copies you let go move to the trash. Their space is freed when the trash is emptied."
+    },
+    "unchecked": {
+        "title": "{n} file is not compared yet | {n} files are not compared yet",
+        "hint": "Duplicates are found by checksum, and these files were stored before checksums existed.",
+        "large": "{n} of them is larger than 1 GB: only the server command \"php artisan tidebox:checksum\" hashes it. | {n} of them are larger than 1 GB: only the server command \"php artisan tidebox:checksum\" hashes them.",
+        "compute": "Compute checksums",
+        "continue": "Continue",
+        "computing": "Computing…",
+        "done": "Checksum computed for {n} file. | Checksums computed for {n} files.",
+        "partial": "Checksums computed for {hashed} files; {remaining} still to go.",
+        "failed": "{n} file could not be read (missing or damaged); run tidebox:fsck on the server. | {n} files could not be read (missing or damaged); run tidebox:fsck on the server.",
+        "busy": "Checksums are already being computed in another tab. Try again in a moment.",
+        "unavailable": "The storage is not available right now. Try again later.",
+        "error": "The checksums could not be computed."
+    },
+    "filter": {
+        "label": "Size of each copy",
+        "any": "Any size",
+        "atLeast": "At least {size}"
+    },
+    "empty": {
+        "title": "No duplicates",
+        "hintFiltered": "No identical files of this size. Try a smaller size.",
+        "tiers": {
+            "identical": "Every file is stored once.",
+            "photos": "No photo is stored more than once in different files (resized, recompressed or converted).",
+            "similar": "No series of similar shots: photos of the same scene taken minutes apart.",
+            "videos": "No video is stored more than once in different formats.",
+            "documents": "No document with the same text is stored in different files.",
+            "bursts": "No bursts: series of shots taken seconds apart."
+        }
+    },
+    "group": {
+        "copies": "{n} copy | {n} copies",
+        "eachSize": "{size} each",
+        "frees": "frees {size}",
+        "more": "Showing {shown} of {total} copies. Resolve this group, then the rest appear again.",
+        "keepSuggested": "Keep the suggested one",
+        "keepAll": "Keep them all",
+        "keepAllHint": "Keep every shot of this group and stop suggesting it",
+        "dismissed": "Kept as they are. This group is not suggested again."
+    },
+    "member": {
+        "root": "Files",
+        "shared": "Shared",
+        "sharedVia": "In shared folder \"{name}\"",
+        "suggested": "Suggested",
+        "keep": "Keep this one",
+        "keepHint": "Keep this copy and move the others of this group to the trash",
+        "trashOne": "Move this copy to the trash",
+        "download": "Download",
+        "why": "Why it is suggested",
+        "quality": "Quality {n}",
+        "qualityHint": "Sharpness and exposure measured on the photo, from 0 to 100"
+    },
+    "confirm": {
+        "title": "Move shared copies to the trash?",
+        "message": "{n} of the copies to move to the trash is reachable through a public link. The link stops working until it is restored from the trash. | {n} of the copies to move to the trash are reachable through a public link. Those links stop working until the copies are restored from the trash.",
+        "list": "Shared copies:",
+        "confirm": "Move to trash"
+    },
+    "resolved": "{n} copy moved to the trash ({size}). | {n} copies moved to the trash ({size}).",
+    "nothingMoved": "Nothing to move: those copies were already in the trash.",
+    "undo": "Undo",
+    "restored": "Copies restored.",
+    "restoreFailed": "The copies could not be restored. They are in the trash.",
+    "errors": {
+        "generic": "The copies could not be moved to the trash. Reload the page and try again."
+    },
+    "pagination": {
+        "label": "Pages",
+        "page": "Page {page} of {last}",
+        "previous": "Previous page",
+        "next": "Next page"
+    },
+    "tiers": {
+        "label": "Kinds of duplicates",
+        "identical": "Identical",
+        "photos": "Same photo",
+        "similar": "Similar shots",
+        "videos": "Same video",
+        "documents": "Same document",
+        "bursts": "Bursts"
+    },
+    "apply": {
+        "button": "Apply suggestions",
+        "title": "Apply the suggestions?",
+        "message": "In {n} group on this page the suggested copy is kept and the others go to the trash ({size}). | In {n} groups on this page the suggested copy is kept and the others go to the trash ({size}).",
+        "confirm": "Apply",
+        "bursts": {
+            "button": "Clean up these bursts",
+            "title": "Clean up the bursts?",
+            "message": "In {n} burst on this page the shots marked to keep stay and the others go to the trash ({size}). | In {n} bursts on this page the shots marked to keep stay and the others go to the trash ({size}).",
+            "confirm": "Clean up"
+        }
+    },
+    "reasons": {
+        "shared": "Shared",
+        "starred": "Starred",
+        "resolution": "Highest resolution",
+        "original": "Original",
+        "camera": "With camera details",
+        "location": "With location",
+        "quality": "Less compressed",
+        "oldest": "The oldest",
+        "sharpest": "The sharpest",
+        "exposure": "Well exposed",
+        "best_quality": "Best quality"
+    },
+    "notes": {
+        "lower_resolution": "Lower resolution",
+        "recompressed": "Recompressed",
+        "messaging": "From a messaging app",
+        "copy_name": "Named as a copy",
+        "no_location": "No location",
+        "blurry": "Blurry",
+        "less_sharp": "Less sharp",
+        "dark": "Too dark",
+        "bright": "Too bright"
+    },
+    "unprinted": {
+        "title": "{n} file is not analysed yet | {n} files are not analysed yet",
+        "hint": "Photos, videos and documents are analysed on their own every 10 minutes, for copies that are not identical and for the sharpness and exposure of photos; you can also do it now.",
+        "action": "Analyse now",
+        "working": "Analysing…",
+        "done": "{n} file analysed. | {n} files analysed.",
+        "partial": "{done} files analysed; {remaining} to go.",
+        "busy": "The analysis is already running in another tab. Try again in a moment.",
+        "error": "The files could not be analysed."
+    },
+    "similarHint": "Different photos of the same scene, taken minutes apart: you choose which to keep. Found by the photo analysis service.",
+    "bursts": {
+        "hint": "Shots taken seconds apart. The sharpest, best exposed one is suggested; tap a shot to keep it too or to let it go. The shots you let go move to the trash.",
+        "title": "{n} shot | {n} shots",
+        "best": "Best",
+        "keepBest": "Keep the best, trash {n}",
+        "keepSome": "Keep {kept}, trash {n}",
+        "keepAll": "Keep every shot",
+        "keep": "Keep this shot",
+        "kept": "Kept",
+        "trashed": "To the trash",
+        "lastKept": "A burst keeps at least one shot."
+    }
+}

@@ -1,0 +1,69 @@
+{
+    "nav": "Storage",
+    "title": "Storage",
+    "description": "See where your space goes and free some up",
+    "usage": {
+        "title": "Space used",
+        "used": "used",
+        "usedOf": "used of {quota}",
+        "percent": "{n}% used",
+        "noQuota": "No storage limit is set for your account.",
+        "left": "{free} left",
+        "barLabel": "Space used by files, versions and trash"
+    },
+    "kinds": {
+        "files": "Files",
+        "versions": "Previous versions",
+        "trash": "Trash"
+    },
+    "counts": {
+        "files": "No files | 1 file | {n} files",
+        "versions": "No versions | 1 version of 1 file | {n} versions of {files} files",
+        "trash": "Empty | 1 item | {n} items"
+    },
+    "trashNote": "Versions of files in the trash are counted under previous versions.",
+    "openTrash": "Open the trash",
+    "policy": {
+        "title": "How long things are kept",
+        "versionsKeep": "Up to {n} previous versions are kept for each file; when a file gets a new one, the oldest goes.",
+        "versionsOff": "Versioning is turned off: overwriting a file does not keep its previous content.",
+        "collapse": "Saves from the editor and WebDAV within {minutes} minutes of each other are kept as one version.",
+        "collapseOff": "Every save from the editor and WebDAV is kept as its own version.",
+        "trashDays": "Items in the trash are deleted for good after {n} days.",
+        "trashKeep": "Items stay in the trash until you empty it.",
+        "quota": "Your storage limit is {quota}. Previous versions and the trash count towards it.",
+        "labels": {
+            "versions": "Version history",
+            "collapse": "Editor and WebDAV saves",
+            "trash": "Trash",
+            "quota": "Storage limit"
+        }
+    },
+    "top": {
+        "title": "Largest version history",
+        "description": "The files whose earlier versions take the most space.",
+        "empty": "No file has previous versions.",
+        "versions": "1 version | {n} versions",
+        "root": "My files",
+        "inTrash": "In the trash",
+        "open": "Show “{name}”",
+        "deleteVersions": "Delete the versions of “{name}”",
+        "deleted": "No versions deleted | One version of “{name}” deleted. | {n} versions of “{name}” deleted.",
+        "error": "The versions could not be deleted. Try again in a moment.",
+        "confirmTitle": "Delete all versions of “{name}”?",
+        "confirmText": "No versions | The only previous version ({size}) is deleted for good. The current content stays. | {n} previous versions ({size}) are deleted for good. The current content stays."
+    },
+    "deleteAll": {
+        "description": "Free the space taken by previous versions of all your files. The current content of every file stays.",
+        "button": "Delete all versions",
+        "confirmTitle": "Delete every previous version?",
+        "confirmText": "No versions | The only previous version ({size}) is deleted for good. This cannot be undone. | {n} versions of {files} files ({size}) are deleted for good. This cannot be undone.",
+        "confirm": "Delete all versions",
+        "deleting": "Deleting…",
+        "done": "No versions to delete. | One version deleted. | {n} versions deleted.",
+        "error": "The versions could not be deleted. Try again in a moment."
+    },
+    "cleanup": {
+        "title": "Free up space"
+    }
+}

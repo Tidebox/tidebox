@@ -1,0 +1,71 @@
+{
+    "moveTo": "Sposta in…",
+    "titleOne": "Sposta “{name}”",
+    "titleMany": "Sposta {n} elementi",
+    "chooseDestination": "Scegli la cartella di destinazione",
+    "moveHere": "Sposta qui",
+    "continue": "Continua",
+    "expand": "Mostra le cartelle contenute",
+    "collapse": "Nascondi le cartelle contenute",
+    "currentLocation": "posizione attuale",
+    "beingMoved": "in spostamento",
+    "sharedFolder": "Condivisa con un link pubblico",
+    "sharedNotice": "“{name}” è condivisa con un link pubblico: ciò che sposti qui sarà visibile a chiunque abbia il link.",
+    "alreadyThere": "L'elemento è già in questa cartella. | Gli elementi sono già in questa cartella.",
+    "noFolders": "Non ci sono ancora cartelle. Creane una qui sotto.",
+    "loadFailed": "Impossibile caricare le cartelle.",
+    "retry": "Riprova",
+    "newFolderIn": "Nuova cartella in “{name}”",
+    "conflictsSubtitle": "“{name}” contiene già un elemento con questo nome | “{name}” contiene già {n} elementi con questi nomi",
+    "allFiles": "Tutti i {n} file",
+    "allFolders": "Tutte le {n} cartelle",
+    "allItems": "Tutti i {n} elementi",
+    "folderExists": "Una cartella con questo nome è già presente.",
+    "folderInTheWay": "Una cartella ha già questo nome: i due elementi possono solo restare affiancati.",
+    "fileInTheWay": "Un file ha già questo nome: i due elementi possono solo restare affiancati.",
+    "nestedFiles": "File con lo stesso nome dentro le cartelle unite",
+    "skippedList": "{names} e altri {n}",
+    "policy": {
+        "keep_both": "Mantieni entrambi",
+        "replace": "Sostituisci",
+        "merge": "Unisci",
+        "skip": "Salta"
+    },
+    "hint": {
+        "keep_both": "Mantieni entrambi sposta l'elemento con un nome numerato, come “nome (2)”.",
+        "replace": "Sostituisci mette il file spostato al posto di quello esistente. Il contenuto precedente viene conservato come versione precedente del file (a meno che la cronologia delle versioni sia disattivata).",
+        "merge": "Unisci sposta il contenuto della cartella dentro quella esistente. Una cartella che contiene ancora elementi saltati resta dov'è."
+    },
+    "summary": {
+        "moved": "1 elemento spostato | {n} elementi spostati",
+        "replaced": "1 file sostituito | {n} file sostituiti",
+        "merged": "1 cartella unita | {n} cartelle unite",
+        "renamed": "1 rinominato | {n} rinominati",
+        "skipped": "1 saltato | {n} saltati",
+        "nothing": "Nessuno spostamento: gli elementi sono già lì."
+    },
+    "errors": {
+        "cycle": "Una cartella non può essere spostata dentro se stessa o dentro una delle sue sottocartelle.",
+        "source_invalid": "Uno degli elementi non esiste più o è nel cestino. L'elenco è stato aggiornato.",
+        "parent_invalid": "La cartella di destinazione non esiste più o è nel cestino. Scegline un'altra.",
+        "name_conflict": "Un nome è stato occupato durante lo spostamento. Non è stato spostato nulla: riprova.",
+        "path_blocked": "Esiste già un file con questo nome: una cartella non può avere lo stesso nome.",
+        "invalid_name": "Questo nome non può essere usato.",
+        "slash": "Il nome di una cartella non può contenere “/”.",
+        "network": "Impossibile raggiungere il server. Non è stato spostato nulla."
+    },
+    "drag": {
+        "count": "1 elemento | {n} elementi",
+        "moving": "Spostamento di 1 elemento in “{name}”… | Spostamento di {n} elementi in “{name}”…",
+        "copying": "Copia di 1 elemento in “{name}”… | Copia di {n} elementi in “{name}”…",
+        "hint": "Trascina gli elementi su una cartella o sul percorso in alto per spostarli; tieni premuto Ctrl o Alt per copiarli."
+    },
+    "recent": "Recenti",
+    "recentGone": "\"{name}\" non c'è più: l'ho tolta dalle recenti.",
+    "noDestination": "Scegli una cartella",
+    "compare": {
+        "incoming": "In arrivo",
+        "existing": "Già presente",
+        "newer": "più recente"
+    }
+}

@@ -1,0 +1,27 @@
+{
+    "title": "Trash",
+    "retentionNotice": "Items here are permanently deleted after {days} day. | Items here are permanently deleted after {days} days.",
+    "empty": "Empty trash",
+    "emptyTitle": "Trash is empty",
+    "emptyHint": "Files you delete will show up here before being removed for good.",
+    "deleted": "Deleted",
+    "expiresIn": "Expires in",
+    "deleteForever": "Delete forever",
+    "confirmEmptyTitle": "Empty trash?",
+    "confirmEmptyBody": "The item in the trash will be permanently deleted. | All {n} items in the trash will be permanently deleted.",
+    "confirmDeleteTitle": "Delete \"{name}\" forever?",
+    "confirmDeleteBody": "This item will be permanently deleted.",
+    "cannotUndo": "This action cannot be undone.",
+    "daysLeft": "{n} day | {n} days",
+    "confirmSelectedTitle": "Delete {n} item forever? | Delete {n} items forever?",
+    "confirmSelectedBody": "The selected items will be permanently deleted.",
+    "selected": "{n} selected | {n} selected",
+    "clearSelection": "Clear selection",
+    "select": "Select {name}",
+    "deselect": "Deselect {name}",
+    "originalLocation": "Was in {path}; Restore puts it back there",
+    "truncated": {
+        "title": "Showing the {shown} most recently deleted of {total} items",
+        "hint": "The older items are still in the trash: they are removed on schedule, and Empty trash deletes them too."
+    }
+}

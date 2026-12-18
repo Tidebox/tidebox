@@ -1,0 +1,72 @@
+{
+    "filtered": "Filtered files",
+    "recent": "Recent",
+    "everything": "All files",
+    "filters": {
+        "label": "Search filters",
+        "clear": "Clear filters"
+    },
+    "type": {
+        "label": "Type",
+        "any": "Any type",
+        "folder": "Folders",
+        "image": "Images",
+        "video": "Videos",
+        "audio": "Audio",
+        "pdf": "PDFs",
+        "document": "Documents",
+        "archive": "Archives",
+        "text": "Text files"
+    },
+    "date": {
+        "label": "Modified",
+        "any": "Any time",
+        "today": "Today",
+        "week": "Last 7 days",
+        "month": "Last 30 days",
+        "year": "Last 12 months",
+        "custom": "Custom range…",
+        "from": "From",
+        "to": "To",
+        "pick": "Pick dates",
+        "clearRange": "Clear dates"
+    },
+    "size": {
+        "label": "Size",
+        "any": "Any size",
+        "small": "Under 1 MB",
+        "medium": "1 MB - 100 MB",
+        "large": "100 MB - 1 GB",
+        "huge": "Over 1 GB"
+    },
+    "starred": "Starred only",
+    "sort": {
+        "label": "Sort by",
+        "name": "Name",
+        "newest": "Newest first",
+        "oldest": "Oldest first",
+        "largest": "Largest first"
+    },
+    "more": {
+        "button": "Load more results",
+        "loading": "Loading…",
+        "shown": "{n} result shown | {n} results shown",
+        "failed": "More results could not be loaded."
+    },
+    "noMatchesTitle": "Nothing matches these filters",
+    "noMatchesHint": "Try other filters, or clear them.",
+    "location": {
+        "open": "Open location"
+    },
+    "shared": {
+        "currentTitle": "This folder has a public link",
+        "insideTitle": "This folder is inside “{name}”, which has a public link",
+        "hint": "Anyone with the link can see the files you put here.",
+        "showFolder": "Show shared folder",
+        "manage": "Manage links"
+    },
+    "header": {
+        "clear": "Clear search",
+        "shortcut": "Press / to search"
+    }
+}

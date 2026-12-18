@@ -1,0 +1,17 @@
+# Alert the owner when a unit fails: OnFailure=cloudspace-alert@%n.service
+# in the Tidebox units and in the php8.3-fpm drop-in; the instance name
+# is the failed unit. Runs as root because the host notifier
+# (/usr/local/sbin/app-notify.sh, root only) reads its token from
+# /etc/homeserver-app.env. app-notify.sh never fails: when the management
+# app is down it queues the message on disk.
+#
+# The message is composed by /usr/local/sbin/cloudspace-health.sh (a
+# root-owned copy of deploy/health.sh made by deploy/install.sh) so this
+# unit holds no shell code.
+[Unit]
+Description=Tidebox alert for %i
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/cloudspace-health.sh --unit-failed %i
+TimeoutStartSec=120

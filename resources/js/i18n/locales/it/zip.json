@@ -1,0 +1,5 @@
+{
+    "starting": "Il download sta per iniziare…",
+    "failed": "Impossibile avviare il download. Ricarica la pagina e riprova.",
+    "tooMany": "Puoi scaricare al massimo {max} elementi alla volta. Selezionane di meno."
+}
