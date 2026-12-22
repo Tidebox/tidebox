@@ -35,6 +35,28 @@ Docker: `docker build -t tidebox-ml ml/` (an install made by
 `deploy/systemd/tidebox-ml.service` (virtualenv in `/opt/tidebox-ml`,
 settings in `/etc/tidebox-ml.env`).
 
+## On ARM
+
+The image is published for `linux/arm64` as well as `linux/amd64`: the
+same code, the same ONNX models (they are platform-independent), every
+dependency from its aarch64 wheel. What changes is speed:
+
+- **Apple M chips** (Docker Desktop on a Mac): about as fast as a modern
+  x86 CPU with AVX2.
+- **Raspberry Pi 5 (Cortex-A76) and similar boards**: it works, but the
+  first analysis of a large library is slow; a Pi 4 (Cortex-A72) is slower
+  still. The installer's time estimate for ARM boards (about 1 s of one
+  core per photo) is a guess until it is measured on a real Pi 5.
+- Memory: the service needs about 1 GB besides Tidebox; the installer
+  recommends it on an ARM board only with 8 GB of RAM and 4 threads, and
+  proposes "no" below that. `./tidebox ml on` turns it on later anyway.
+- After the first analysis only new photos are processed, so the slow
+  part is once.
+- If `tidebox:ml-scan` stops with "The ML service cannot be reached" while
+  `/health` answers, one photo took longer than `TIDEBOX_ML_TIMEOUT` (60 s):
+  raise it in `.env` (e.g. 180) and `./tidebox start`. Seen only under
+  emulation so far (OCR of a 1600×1200 picture: 92 s in QEMU).
+
 ## Connect Tidebox
 
 In `.env`:

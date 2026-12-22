@@ -28,18 +28,27 @@ and the website's copy of the installer.
 The script is `install/install.sh`. It:
 
 1. asks the language (Italian or English, the system one proposed);
-2. checks the machine: system, x86-64, Docker (on Linux it offers Docker's
-   official script when Docker is missing), Docker Compose v2, the
-   processor (threads, AVX2) and the memory Docker has; uses `sudo` for
-   Docker when the user is not in the `docker` group;
+2. checks the machine: system, a 64-bit platform (x86-64 or ARM; a 32-bit
+   system, such as the 32-bit Raspberry Pi OS, is refused with a pointer to
+   the 64-bit one; when Docker's own architecture differs from `uname -m`,
+   Docker's wins), Docker (on Linux it offers Docker's official script when
+   Docker is missing), Docker Compose v2, the processor (model, threads,
+   AVX2 on x86; on ARM the board and core, e.g. Cortex-A76 on a Raspberry
+   Pi 5) and the memory Docker has; uses `sudo` for Docker when the user is
+   not in the `docker` group;
 3. asks where to keep the files (lists big disks under `/mnt`, `/media`,
-   `/srv`, `/data` with their free space) and which port to answer on (the
-   first free one from 8080);
+   `/srv`, `/data` with their free space), which port to answer on (the
+   first free one from 8080) and how people reach it (see
+   [How you reach it](#how-you-reach-it): the home network, your own
+   domain with automatic HTTPS, or Tailscale);
 4. offers smart photo search (the optional ML service, `docs/ml.md`) with
-   a recommendation from the hardware: recommended with AVX2, 6 GB of RAM
-   and 4 threads or more (default yes); possible below that (default no);
-   not recommended without AVX2, under ~3.5 GB of RAM or 3 GB of free disk.
-   It also estimates the first analysis (10,000 photos);
+   a recommendation from the hardware: recommended with AVX2 (or an Apple
+   M chip), 6 GB of RAM and 4 threads or more (default yes); possible below
+   that (default no); not recommended on x86 without AVX2, under ~3.5 GB of
+   RAM or 3 GB of free disk. On ARM boards (Raspberry Pi and the like) it
+   is recommended only with 8 GB of RAM and 4 threads, possible below that.
+   It also estimates the first analysis (10,000 photos; on ARM boards an
+   estimate, not a measurement);
 5. writes `~/tidebox` (`/opt/tidebox` as root): `docker-compose.yml`, a
    private `.env` (mode 600, random `APP_KEY`, database password and setup
    code) and the `tidebox` helper;
@@ -47,9 +56,11 @@ The script is `install/install.sh`. It:
    `<data>/ml-models`, every file checked against the sha256 of its
    manifest; a second run resumes) and the ML image;
    starts PostgreSQL, migrates, takes a first backup, starts the ML
-   service, the app, the worker and the scheduler, waits until it answers;
+   service, the app, the worker and the scheduler (and Caddy with a
+   domain), waits until it answers and, with a domain, for the HTTPS
+   certificate;
 7. prints the link that creates the first account (an admin):
-   `/setup?token=...`.
+   `/setup?token=...`, on the HTTPS address when there is one.
 
 Nothing is overwritten: run again on an installed folder (it has a
 `.installed` marker), it only refreshes the `tidebox` helper (so an older
@@ -57,6 +68,23 @@ install gets the commands added since, such as `ml`) and says how to manage
 it. A run that stopped
 half way (no image, no network) resumes with the same choices and secrets
 when the same command runs again. It never asks for a password except `sudo`'s.
+
+## Supported platforms
+
+- **x86-64** (`linux/amd64`): any 64-bit PC or server.
+- **64-bit ARM** (`linux/arm64`): Raspberry Pi 4 and 5 with the **64-bit**
+  Raspberry Pi OS (or another 64-bit system), other ARM boards and servers,
+  and Macs with Apple chips through Docker Desktop.
+
+Both images (`ghcr.io/<PUBLIC_REPO>` and `-ml`) are published for both
+platforms under the same tags; Docker pulls the right one. 32-bit systems
+are not supported.
+
+On a Raspberry Pi, keep the files and the database on an SSD over USB, not
+on the SD card: the card is slow and wears out under a database. Choose a
+folder on the SSD when the installer asks where to keep the files (it
+lists disks mounted under `/mnt`, `/media`, `/srv` and `/data`). Smart
+photo search on a Pi wants 8 GB of RAM and is slow (`docs/ml.md`).
 
 ## First run
 
@@ -102,11 +130,109 @@ In the install folder:
 | `./tidebox backup` | dump the database now |
 | `./tidebox import <folder> [options]` | bring a folder of this server into an account's files (`docs/import.md`; with several accounts add `--user=<e-mail>`) |
 | `./tidebox ml on` / `off` | smart search: download the model, switch the ML service on and start it; or switch it off (the model stays) |
+| `./tidebox address [local \| domain <name> \| tailscale]` | how people reach it: alone, the mode, the address and the state of its HTTPS; with a mode, switch to it ([How you reach it](#how-you-reach-it)) |
 | `./tidebox link` | the setup link (or the address once set up) |
 
-Data: `<data>/storage` (files, thumbnails, backups in `storage/backups`) and
-`<data>/postgres`. Other names for the server (a domain, a Tailscale name)
-go in `TIDEBOX_TRUSTED_HOSTS` in `.env`.
+Data: `<data>/storage` (files, thumbnails, backups in `storage/backups`),
+`<data>/postgres` and, with a domain, `<data>/caddy` (certificates). Other
+names for the server go in `TIDEBOX_TRUSTED_HOSTS` in `.env`;
+`./tidebox address` adds the domain or the Tailscale name by itself.
+
+## How you reach it
+
+The installer asks it after the port; `./tidebox address` shows it and
+changes it later. Three ways (`TIDEBOX_ACCESS` in `.env`):
+
+| Mode | Address | What it needs |
+| --- | --- | --- |
+| `local` (default) | `http://<LAN address>:<port>` | nothing: the home network only, no HTTPS |
+| `domain` | `https://cloud.example.org` | a name of yours whose DNS record (A, and AAAA if you have IPv6) points to your home's public address, TCP ports 80 and 443 forwarded on the router to this server, and both ports free on it |
+| `tailscale` | `https://<machine>.<tailnet>.ts.net` | Tailscale installed and logged in on the server (`tailscale up`), MagicDNS and HTTPS certificates enabled for the tailnet; only your devices on Tailscale reach it |
+
+**Domain.** The name must be public: no IP address, no `localhost`, no
+`.local`, `.lan`, `.internal`, `.home.arpa`. Before starting, the installer
+checks that ports 80 and 443 are free on this server (if not, it says
+which and that mode stops there), shows what the name resolves to here (no
+outside service is asked; a name that does not resolve yet is only a
+warning, DNS can take a while), and reminds you to forward both ports on
+the router (it never opens router ports itself). Caddy (image
+`caddy:2`, service `proxy` of `docker-compose.yml`, profile `https`) gets
+and renews the certificate; its settings are in `Caddyfile` next to
+`docker-compose.yml`, the certificates in `<data>/caddy`. An e-mail for the
+certificate authority is optional. After the start it waits up to 90
+seconds for the certificate; when it does not come, it says why from
+Caddy's log (the name points elsewhere or nowhere, port 80 or 443 not
+reachable from outside, too many requests) and carries on: Caddy keeps
+trying by itself, and the https link works as soon as the certificate
+exists. Meanwhile the app's port answers on the server only; from your
+computer, `ssh -L 8080:127.0.0.1:<port> <user>@<server>` and then
+`http://localhost:8080` reach it (the setup link too, with
+`http://localhost:8080` in place of `https://<domain>`: browsers accept the
+HTTPS-only cookie on `localhost`). `./tidebox address local` goes back to
+the home network. Large uploads and downloads stream through Caddy with no
+size limit; a transfer may pause for up to an hour.
+
+**Tailscale.** Offered only when the `tailscale` command is there and
+logged in. It runs `tailscale serve --bg --https=443
+http://127.0.0.1:<port>` (with `sudo` unless you are root or the Tailscale
+operator), which stays across reboots. When port 443 of the machine's
+Tailscale name already serves something else, it proposes the first free
+one of 8443-8449 and the address carries it (`https://<name>:8443`). When
+HTTPS certificates are not enabled for the tailnet, Tailscale gives a link
+to enable them: open it, then run `./tidebox address tailscale`. The entry
+is made once `.env` exists; a run that stops right there makes it again
+when resumed.
+
+The stack runs on its own Docker network with a fixed subnet,
+`TIDEBOX_SUBNET` (the installer takes the first of `172.31.250.0/24` …
+`172.31.254.0/24`, `10.250.250.0/24` that overlaps no Docker network and no
+route of the server). In both HTTPS modes the app's port is published on
+`127.0.0.1` only (`TIDEBOX_HTTP_BIND=127.0.0.1`), so nothing on the network
+reaches it except through Caddy (on that network) or `tailscale serve`
+(through Docker's port forward, from that network's gateway); the
+forwarded headers (client address, https) are trusted from loopback and
+that subnet only (`TRUSTED_PROXIES=127.0.0.1,::1,<subnet>`), and the
+sign-in cookie is HTTPS only (`SESSION_SECURE_COOKIE=true`). In the
+home-network mode `TIDEBOX_HTTP_BIND` is empty (every address, IPv4 and
+IPv6) and `TRUSTED_PROXIES` stays `127.0.0.1,::1`.
+
+Switching later, in the install folder:
+
+```sh
+./tidebox address                                   # mode, address, certificate or serve entry
+./tidebox address domain cloud.example.org [--email you@example.org]
+./tidebox address tailscale [--port 8443]
+./tidebox address local
+```
+
+It runs the same checks, copies `.env` to `.env.bak` and rewrites only
+`APP_URL`, `TIDEBOX_ACCESS`, `TIDEBOX_DOMAIN`, `TIDEBOX_ACME_EMAIL`,
+`TIDEBOX_TRUSTED_HOSTS` (names you added stay), `TRUSTED_PROXIES`,
+`SESSION_SECURE_COOKIE`, `TIDEBOX_HTTP_BIND`, `TIDEBOX_SUBNET`,
+`COMPOSE_PROFILES` (keeping `ml`) and `TIDEBOX_TAILSCALE_HTTPS_PORT`;
+writes or removes the `Caddyfile`; leaving the domain, stops and removes
+the Caddy container; leaving Tailscale, removes the `tailscale serve` entry
+this install made, and only that one (the whole port when our `/` is the
+only path on it, otherwise just our path); starts the stack and checks the
+new address. `address tailscale` keeps the current Tailscale port unless
+`--port` asks for another.
+
+A `docker-compose.yml` written by an older installer is brought up to date
+first, the old file kept as `docker-compose.yml.bak`: the app's port line
+becomes `"${TIDEBOX_HTTP_BIND:+${TIDEBOX_HTTP_BIND}:}${TIDEBOX_HTTP_PORT:-8080}:8080"`;
+for `domain` and `tailscale` the `proxy` service is added at the end of
+`services:` and a `networks:` section with the fixed subnet at the end of
+the file. Adding the network means `docker compose down` (never `-v`) and
+up again, so Tidebox restarts once; it is done only when the file has no
+named volumes (every volume the installer writes is a folder of the
+server). `address domain|tailscale` changes nothing at all (no `.bak`, no
+`.env` change) and says why when the file was edited by hand: the port line
+is neither the old one nor the current one; or there is no `proxy` service
+(directly under `services:`) and `services:` is not the last section; or the
+file already has its own `networks:` section; or it has named volumes.
+Then bring it in line with a file written by the current installer by hand.
+A helper written by an older installer does not know `address`: run the
+installer again on the same folder.
 
 ## More people
 
@@ -140,7 +266,8 @@ turn it off, set `TIDEBOX_APP_RELEASES_FEED=` (empty) in `.env` and
 ## Smart search later
 
 The `ml` service is always in `docker-compose.yml`, started only when
-`COMPOSE_PROFILES=ml` in `.env`. To turn it on after installing:
+`COMPOSE_PROFILES` in `.env` lists `ml` (comma separated, e.g. `ml,https`
+with a domain). To turn it on after installing:
 
 ```sh
 ./tidebox ml on
@@ -148,11 +275,12 @@ The `ml` service is always in `docker-compose.yml`, started only when
 
 It downloads the model files of `clip-xlmr-b32` into
 `<data>/ml-models/clip-xlmr-b32` (~630 MB, each file checked against the
-sha256 of the manifest; files already there are kept), sets
-`COMPOSE_PROFILES=ml` and `TIDEBOX_ML_URL=http://ml:8091` in `.env` (and a
+sha256 of the manifest; files already there are kept), adds `ml` to
+`COMPOSE_PROFILES` and sets `TIDEBOX_ML_URL=http://ml:8091` in `.env` (and a
 token if there is none), pulls the ML image and starts the service. Then
-Settings > Intelligence shows it active. `./tidebox ml off` empties those
-two settings and stops the service; the model stays on disk.
+Settings > Intelligence shows it active. `./tidebox ml off` takes `ml` out
+of `COMPOSE_PROFILES`, empties `TIDEBOX_ML_URL` and stops the service; the
+model stays on disk.
 
 A helper written by an older installer does not know `ml`: run the
 installer again on the same folder, it refreshes the helper and changes
@@ -171,6 +299,11 @@ nothing else from `.env`.
 | `TIDEBOX_DIR` | `~/tidebox`, `/opt/tidebox` as root |
 | `TIDEBOX_DATA` | `<install folder>/data` |
 | `TIDEBOX_PORT` | first free port from 8080 |
+| `TIDEBOX_ACCESS` | `local`, `domain` or `tailscale`; `local` |
+| `TIDEBOX_DOMAIN` | the name for `domain`, e.g. `cloud.example.org` (required with it) |
+| `TIDEBOX_ACME_EMAIL` | e-mail for the certificate authority, none |
+| `TIDEBOX_TAILSCALE_PORT` | HTTPS port on Tailscale: 443, else the first free of 8443-8449 |
+| `TIDEBOX_SUBNET` | the stack's network: first free of `172.31.250.0/24` … `172.31.254.0/24`, `10.250.250.0/24` |
 | `TIDEBOX_ML` | `1` or `0`: smart search (the recommendation) |
 | `TIDEBOX_ML_IMAGE` | the published ML image |
 | `TIDEBOX_MODELS_URL` | where the model files are downloaded from |
@@ -192,6 +325,7 @@ the Docker image or another runtime that streams request bodies, not
 
 - Installing without Docker (bare metal: `deploy/install.sh` is still the
   owner's production recipe, not a generic installer).
-- ARM (Raspberry Pi): the image is x86-64 only.
-- HTTPS: put a reverse proxy (Caddy, Traefik, nginx, Tailscale serve) in
-  front of the port.
+- HTTPS certificates for names used only inside the home network (no
+  ports open to the outside): they need a DNS challenge with your DNS
+  provider's API keys. Use Tailscale, or your own reverse proxy in front of
+  the port.

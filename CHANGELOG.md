@@ -9,6 +9,62 @@ The Android app has its own changelog in its repository.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
+### Added
+
+- The installer asks how people reach the server, right after the port:
+  from the home network (as before, the default), with your own domain,
+  or with Tailscale. Unattended installs choose with `TIDEBOX_ACCESS`
+  (`local`, `domain`, `tailscale`; default `local`), `TIDEBOX_DOMAIN`,
+  `TIDEBOX_ACME_EMAIL` (optional) and `TIDEBOX_TAILSCALE_PORT` (optional).
+- Automatic HTTPS with your own domain: the installer checks what the
+  name resolves to and that ports 80 and 443 are free, reminds you to
+  forward them on the router, and starts Caddy, which gets and renews the
+  certificate (new optional `proxy` service, profile `https`, a `Caddyfile`
+  next to `docker-compose.yml`, certificates in `<data>/caddy`). If the
+  certificate does not come within 90 seconds it says why (DNS, ports not
+  forwarded, rate limit) without failing the install: Caddy keeps trying.
+- Private HTTPS through Tailscale, with no domain and no router changes:
+  `tailscale serve` in background mode on port 443 of the machine's
+  Tailscale name (or the first free of 8443-8449); when the tailnet has
+  HTTPS certificates off, the link to enable them is shown.
+- `./tidebox address` shows the mode, the address and the state of its
+  HTTPS; `./tidebox address local | domain <name> [--email <address>] |
+  tailscale [--port N]` switches mode with the same checks, keeps the old
+  `.env` as `.env.bak`, and brings a `docker-compose.yml` written by an
+  older installer up to date first (the old one as
+  `docker-compose.yml.bak`). Run the installer again on the folder to get
+  the new helper.
+- New `.env` keys: `TIDEBOX_ACCESS` (`local`), `TIDEBOX_HTTP_BIND` (empty:
+  every address, IPv4 and IPv6; `127.0.0.1` behind Caddy or Tailscale, so
+  the app's port answers on the server only), `TIDEBOX_SUBNET` (the
+  stack's own Docker network, the first free of `172.31.250.0/24` …
+  `172.31.254.0/24`, `10.250.250.0/24`), `TIDEBOX_DOMAIN` (empty),
+  `TIDEBOX_ACME_EMAIL` (empty), `TIDEBOX_TAILSCALE_HTTPS_PORT` (empty).
+  With HTTPS the installer also sets `SESSION_SECURE_COOKIE=true` and
+  trusts forwarded headers from loopback and that subnet only
+  (`TRUSTED_PROXIES`); the home-network mode keeps loopback only. Moving an
+  older install to HTTPS restarts it once on the new network (files and
+  database stay).
+- When the certificate is late, the installer says how to reach Tidebox
+  meanwhile (an `ssh -L` tunnel to `http://localhost:8080`) and how to go
+  back (`./tidebox address local`).
+- Tidebox runs on 64-bit ARM: Raspberry Pi 4 and 5, other ARM boards and
+  servers, and Macs with Apple chips. Both images, the app and the smart
+  search service, are now published for `linux/arm64` as well as
+  `linux/amd64` under the same tags, and Docker picks the right one. The
+  installer accepts ARM, shows the board and core, and on ARM boards
+  recommends smart search only with 8 GB of RAM and 4 threads (it is
+  slower there). A Raspberry Pi needs the 64-bit Raspberry Pi OS (the
+  32-bit one is refused with a clear message) and should keep the files
+  and the database on an SSD over USB, not on the SD card.
+
+### Changed
+
+- `./tidebox ml on` / `off` add or remove `ml` in `COMPOSE_PROFILES`
+  instead of overwriting it, so they keep the `https` profile of a domain.
+
 ## [0.4.1] - 2026-12-19
 
 ### Fixed
@@ -708,7 +764,8 @@ was built before versioning started and is listed here as one release.
   a strict Content Security Policy, rate limits on sign-in, public shares and
   WebDAV, quota and free-disk limits enforced while streaming.
 
-[Unreleased]: https://github.com/tidebox/tidebox/compare/v0.4.1...main
+[Unreleased]: https://github.com/tidebox/tidebox/compare/v0.5.0...main
+[0.5.0]: https://github.com/tidebox/tidebox/releases/tag/v0.5.0
 [0.4.1]: https://github.com/tidebox/tidebox/releases/tag/v0.4.1
 [0.4.0]: https://github.com/tidebox/tidebox/releases/tag/v0.4.0
 [0.3.0]: https://github.com/tidebox/tidebox/releases/tag/v0.3.0

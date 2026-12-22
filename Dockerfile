@@ -17,6 +17,12 @@
 #             root-owned and read-only, the app runs as uid 1000 ("tidebox")
 #
 # Build (BuildKit): docker build -t tidebox:dev .
+# Platforms: linux/amd64 and linux/arm64 (the release builds both, each on a
+# native runner). Every base image is multi-arch and nothing is downloaded
+# per architecture: the Alpine packages, the PHP extensions (compiled) and the
+# npm native bindings (package-lock.json lists both linux-x64-musl and
+# linux-arm64-musl) follow the build platform. Another platform on a machine
+# with QEMU: docker buildx build --platform linux/arm64 -t tidebox:arm64 --load .
 
 ARG PHP_VERSION=8.3
 ARG NODE_VERSION=24

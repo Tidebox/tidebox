@@ -1,6 +1,10 @@
 # tidebox-ml: the optional machine-learning service of Tidebox.
 # docker build -t tidebox-ml ml/
 # docker run -e TIDEBOX_ML_TOKEN=... -e TIDEBOX_ML_HOST=0.0.0.0 -p 127.0.0.1:8091:8091 tidebox-ml
+# Platforms: linux/amd64 and linux/arm64. The base image is multi-arch, every
+# dependency has a manylinux wheel for both (onnxruntime, opencv, tokenizers,
+# numpy, pillow...: nothing compiles) and the model files are ONNX, the same
+# on every platform.
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
