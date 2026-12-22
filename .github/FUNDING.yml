@@ -1,0 +1,4 @@
+# The "Sponsor" button of the public repository. export.sh copies this file
+# to .github/FUNDING.yml. Add `github: [Tidebox]` once GitHub approves the
+# organization's Sponsors profile.
+liberapay: Tidebox
