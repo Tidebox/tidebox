@@ -26,16 +26,19 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import QuotaFields from '@/components/users/QuotaFields.vue';
+import SendLinkCheckbox from '@/components/users/SendLinkCheckbox.vue';
 
 /**
  * "Invite someone": optional e-mail and name, the role and the personal
  * storage limit. The server answers with the link as flash data, which
  * the page shows in AccountLinkDialog.
  */
-defineProps<{
+const props = defineProps<{
     quotaMaxGb: number;
     /** Server allocation in bytes (0: none), for the quota presets. */
     allocation: number;
+    /** A mailbox is connected: the invite can be sent from here. */
+    canEmail: boolean;
 }>();
 
 const open = defineModel<boolean>('open', { default: false });
@@ -48,6 +51,7 @@ const form = useForm({
     name: '',
     is_admin: false,
     quota_gb: '',
+    send: true,
 });
 
 const role = computed({
@@ -81,6 +85,7 @@ function submit(): void {
         name: data.name.trim() === '' ? null : data.name.trim(),
         is_admin: data.is_admin,
         quota_gb: data.quota_gb === '' ? null : data.quota_gb,
+        send: props.canEmail && data.send && data.email.trim() !== '',
     })).post(store.url(), {
         preserveScroll: true,
         onSuccess: () => {
@@ -115,7 +120,11 @@ function submit(): void {
                     <div class="grid min-w-0 gap-1">
                         <DialogTitle>{{ t('users.invite.title') }}</DialogTitle>
                         <DialogDescription>
-                            {{ t('users.invite.description') }}
+                            {{
+                                canEmail
+                                    ? t('users.invite.descriptionMail')
+                                    : t('users.invite.description')
+                            }}
                         </DialogDescription>
                     </div>
                 </DialogHeader>
@@ -136,6 +145,13 @@ function submit(): void {
                         {{ t('users.invite.emailHint') }}
                     </p>
                     <InputError :message="form.errors.email" />
+                    <SendLinkCheckbox
+                        v-if="canEmail && form.email.trim() !== ''"
+                        id="invite-send"
+                        v-model="form.send"
+                        class="mt-1"
+                        :address="form.email.trim()"
+                    />
                 </div>
 
                 <div class="grid gap-2">

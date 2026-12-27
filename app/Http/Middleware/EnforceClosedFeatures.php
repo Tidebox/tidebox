@@ -2,19 +2,21 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\Mail\MailServer;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Tidebox is a single-owner installation. Fortify keeps registering the
- * registration, password-reset and e-mail-verification routes (the generated
- * route modules are imported by the auth pages), so they are closed here at
- * runtime instead:
+ * Accounts are made by an admin. Fortify keeps registering the registration
+ * and e-mail-verification routes (the generated route modules are imported
+ * by the auth pages), so they are closed here at runtime instead, like
+ * "Forgot password?" while it is switched off:
  *
  *  - register*                 404 unless tidebox.registration is true
- *  - the four reset routes     404 unless tidebox.password_reset is true
- *  - verification.*            always 404 (the instance sends no mail)
+ *  - the two "forgot password" 404 unless tidebox.password_reset is true and
+ *    routes                    a mail server is set up (docs/email.md)
+ *  - verification.*            always 404 (an invited address is trusted)
  *
  * Password *confirmation* (password.confirm*) is a different feature and
  * stays open.
@@ -26,8 +28,6 @@ class EnforceClosedFeatures
     private const PASSWORD_RESET = [
         'password.request',
         'password.email',
-        'password.reset',
-        'password.update',
     ];
 
     private const VERIFICATION = ['verification.*'];
@@ -63,6 +63,6 @@ class EnforceClosedFeatures
 
     public static function passwordResetOpen(): bool
     {
-        return (bool) config('tidebox.password_reset', false);
+        return (bool) config('tidebox.password_reset', false) && MailServer::configured();
     }
 }

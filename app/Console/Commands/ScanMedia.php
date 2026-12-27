@@ -3,6 +3,7 @@
 namespace App\Console\Commands;
 
 use App\Models\File;
+use App\Models\MediaFacts;
 use App\Models\MediaMeta;
 use App\Services\Geo\ReverseGeocoder;
 use App\Services\MediaInspection;
@@ -88,10 +89,12 @@ class ScanMedia extends Command
 
             $query->select(['id', 'type', 'mime_type', 'disk_path', 'modified_at', 'created_at', 'taken_at'])
                 ->chunkById($chunk, function (Collection $files) use ($metadata, $bar, &$fromContent, &$fallback, &$written, &$unchanged, &$failed) {
+                    $facts = MediaFacts::query()->whereIn('file_id', $files->modelKeys())->get()->groupBy('file_id');
+
                     foreach ($files as $file) {
                         /** @var File $file */
                         try {
-                            $date = $metadata->takenAtOfFile($file);
+                            $date = $metadata->knownDate($file, $facts->has($file->id) ? MediaFacts::choose($facts[$file->id], $file->disk_path) : null);
 
                             if ($date !== null) {
                                 $fromContent++;
@@ -134,7 +137,7 @@ class ScanMedia extends Command
 
         $this->table(['Result', 'Rows'], [
             ['Checked', $total],
-            ['Date read from the file (EXIF / ffprobe)', $fromContent],
+            ['Date read from the file (EXIF / ffprobe), or that came with it', $fromContent],
             ['No date in the file: modification date used', $fallback],
             ['Date written', $written],
             ['Date already correct', $unchanged],

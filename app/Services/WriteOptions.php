@@ -43,6 +43,12 @@ final readonly class WriteOptions
         public ?int $expectedSize = null,
         /** The writer saves often (editor, WebDAV); see File::replaceContents(). */
         public bool $coalesce = false,
+        /**
+         * When a photo or video was taken, for a new file: worked out by a
+         * writer of many files before it takes the locks. Null reads it
+         * from the content (App\Listeners\SetTakenAt).
+         */
+        public ?CarbonInterface $takenAt = null,
     ) {
         if (! in_array($onConflict, self::POLICIES, true)) {
             throw new InvalidArgumentException("Unknown conflict policy \"{$onConflict}\".");
@@ -66,6 +72,7 @@ final readonly class WriteOptions
             thumbPath: $thumbPath ?? $this->thumbPath,
             expectedSize: $this->expectedSize,
             coalesce: $this->coalesce,
+            takenAt: $this->takenAt,
         );
     }
 }

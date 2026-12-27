@@ -19,13 +19,13 @@
         "text": "Due scelte veloci prima di creare il tuo account. Puoi cambiarle più avanti.",
         "language": "Lingua",
         "timezone": "Fuso orario",
-        "timezoneHint": "Serve per le date delle foto e gli album automatici. Abbiamo proposto quello del tuo browser."
+        "timezoneHint": "Serve per le date delle foto, gli album automatici e l'ora del backup notturno. Abbiamo proposto quello del tuo browser."
     },
     "setup": {
         "headTitle": "Primo avvio",
         "title": "Il tuo account",
         "description": "Tidebox ha un solo account: il tuo. Con questo entri dal browser, dall'app e da WebDAV.",
-        "emailHint": "Serve solo per accedere: Tidebox non manda email.",
+        "emailHint": "Serve per accedere. Tidebox non ci manda niente finché non colleghi una casella di posta.",
         "submit": "Crea l'account",
         "lockedTitle": "Serve il link di installazione",
         "lockedText": "Per creare l'account apri il link che l'installazione ha mostrato alla fine. Se non lo trovi più, sul server, nella cartella di Tidebox, esegui:"

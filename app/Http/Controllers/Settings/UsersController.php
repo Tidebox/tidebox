@@ -4,8 +4,12 @@ namespace App\Http\Controllers\Settings;
 
 use App\Exceptions\Users\AccountActionRefused;
 use App\Http\Controllers\Controller;
+use App\Mail\PasswordResetMail;
 use App\Models\AccountLink;
 use App\Models\User;
+use App\Services\Mail\MailFailed;
+use App\Services\Mail\MailServer;
+use App\Services\Mail\Outbox;
 use App\Services\Users\AccountLinks;
 use App\Services\Users\AccountManager;
 use App\Services\Users\UserDirectory;
@@ -14,6 +18,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -40,6 +45,8 @@ class UsersController extends Controller
             'quotaMaxGb' => AccountManager::MAX_QUOTA_GB,
             'inviteDays' => AccountLink::INVITE_DAYS,
             'resetHours' => AccountLink::RESET_HOURS,
+            // Whether links can be sent from here (docs/email.md).
+            'canEmail' => MailServer::configured(),
         ]);
     }
 
@@ -115,20 +122,33 @@ class UsersController extends Controller
      * A one-time password reset link. Like an invite, it travels to the
      * page once as flash data; only its hash is stored. With
      * sign_out_devices the account's phones and app passwords are removed
-     * as well.
+     * as well; with send it is also e-mailed to the account's address.
      */
-    public function passwordLink(Request $request, User $user): RedirectResponse
+    public function passwordLink(Request $request, User $user, Outbox $outbox): RedirectResponse
     {
         Gate::authorize('admin');
 
         $signOut = $request->boolean('sign_out_devices');
 
-        return $this->attempt(function () use ($request, $user, $signOut): ?string {
+        return $this->attempt(function () use ($request, $user, $signOut, $outbox): ?string {
             [$link, $token] = $this->links->passwordReset($user, $request->user(), $signOut);
+            $url = $this->links->url($link, $token);
+            $mail = null;
+
+            if ($request->boolean('send')) {
+                try {
+                    $outbox->send((string) $user->email, new PasswordResetMail($url, (string) $user->email, $link->expires_at, (string) $request->user()->name));
+                    $mail = 'sent';
+                } catch (MailFailed $e) {
+                    Log::warning('A password reset link could not be sent by e-mail.', ['user' => (int) $user->getKey(), 'reason' => $e->reason, 'error' => $e->getMessage()]);
+                    $mail = 'failed';
+                }
+            }
 
             Inertia::flash('accountLink', [
                 'kind' => $link->kind,
-                'url' => $this->links->url($link, $token),
+                'url' => $url,
+                'mail' => $mail,
                 'expires_at' => $link->expires_at->toIso8601String(),
                 'name' => $user->name,
                 'email' => $user->email,

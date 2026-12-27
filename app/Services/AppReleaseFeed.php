@@ -16,10 +16,11 @@ use Throwable;
  *
  * The feed describes one release (the format is in docs/mobile-api.md,
  * "Release feed"). Before anything is downloaded it must name this
- * server's package, a versionCode newer than the latest release here, and
- * the signing certificate pinned in tidebox.app_releases.signing_cert
- * (when set). The APK is then downloaded over HTTPS with a size cap and
- * kept only when its size and SHA-256 match the feed and it is a zip.
+ * server's package (AppReleases::packageName()), a versionCode newer than
+ * the latest release of that package here, and the signing certificate
+ * pinned in tidebox.app_releases.signing_cert (when set). The APK is then
+ * downloaded over HTTPS with a size cap and kept only when its size and
+ * SHA-256 match the feed and it is a zip.
  * With the SDK build tools installed, the APK itself is inspected and must
  * agree with the feed; without them (the Docker image) the feed's details
  * are used, and Android checks the signature against the installed app
@@ -71,7 +72,7 @@ class AppReleaseFeed
             return ['state' => 'none', 'manifest' => null, 'feed' => null];
         }
 
-        $latest = $this->releases->latest();
+        $latest = $this->releases->latest($feed['package_name']);
 
         if ($latest !== null && (int) $latest['version_code'] >= $feed['version_code']) {
             return ['state' => 'current', 'manifest' => $latest, 'feed' => $feed];

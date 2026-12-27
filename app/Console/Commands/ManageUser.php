@@ -14,7 +14,6 @@ use Illuminate\Support\Number;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Fortify\Actions\DisableTwoFactorAuthentication;
-use Throwable;
 
 /**
  * The way to create and recover accounts from the shell.
@@ -197,7 +196,7 @@ class ManageUser extends Command
             'email' => $email,
             // Hashed by the model cast.
             'password' => $password,
-            // The instance sends no mail: the address counts as verified.
+            // Addresses are not checked by e-mail: this one counts as verified.
             'email_verified_at' => now(),
             'is_admin' => $existing->isEmpty() || (bool) $this->option('admin'),
             'storage_quota' => $quota ?: null,
@@ -335,17 +334,6 @@ class ManageUser extends Command
             // A new token makes every "remember me" cookie worthless.
             'remember_token' => Str::random(60),
         ])->save();
-
-        // A reset link requested earlier must not outlive the reset.
-        try {
-            $table = (string) config('auth.passwords.users.table', 'password_reset_tokens');
-
-            if (Schema::hasTable($table)) {
-                DB::table($table)->whereRaw('lower(email) = ?', [Str::lower((string) $user->email)])->delete();
-            }
-        } catch (Throwable $e) {
-            report($e);
-        }
 
         $this->info("Password changed for {$user->email}.");
 

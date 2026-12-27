@@ -42,6 +42,7 @@
         "uploaded": "Uploaded",
         "modified": "Modified",
         "taken": "Taken",
+        "description": "Description",
         "trashed": "Moved to the trash",
         "checksum": "SHA-256 checksum"
     },

@@ -89,7 +89,9 @@ ARG GID=1000
 # nginx: the HTTP front of the web role. ffmpeg/ffprobe: video thumbnails and
 # media metadata. poppler-utils (pdftoppm): PDF thumbnails. postgresql17-client:
 # pg_dump for cloudspace:backup. tini: PID 1, reaps ffmpeg children.
+# restic and the ssh client: backups made by Tidebox (docs/plan/backups.md).
 RUN apk add --no-cache nginx ffmpeg poppler-utils postgresql17-client tini curl \
+        restic openssh-client-default openssh-keygen \
     && addgroup -g "${GID}" tidebox \
     && adduser -u "${UID}" -G tidebox -h /var/www -s /sbin/nologin -D tidebox \
     && rm -f /usr/local/etc/php-fpm.d/* /etc/nginx/http.d/default.conf \
@@ -122,8 +124,9 @@ ENV VIEW_COMPILED_PATH=/tmp/views \
     TMPDIR=/var/www/html/storage/tmp/php \
     LOG_CHANNEL=stderr \
     TIDEBOX_BACKUP_SCHEDULE=true \
+    TIDEBOX_BACKUP_DISK_MOUNT=/backup-disk \
     TIDEBOX_DOCKER=true \
-    TIDEBOX_APP_RELEASES_FEED=https://tidebox.dev/android/latest.json
+    TIDEBOX_APP_RELEASES_FEED=https://tidebox.dev/android/dev.tidebox.app/latest.json
 
 ARG GIT_SHA=unknown
 LABEL org.opencontainers.image.title="tidebox" \

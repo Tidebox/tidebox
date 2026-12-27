@@ -366,6 +366,7 @@ class FileWriter
                 'modified_at' => $modifiedAt,
                 'coalescable' => $options->coalesce,
                 'is_trashed' => false,
+                ...($options->takenAt === null ? [] : ['taken_at' => $options->takenAt]),
             ]));
         });
     }

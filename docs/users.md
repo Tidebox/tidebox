@@ -39,8 +39,11 @@ when it was not confirmed recently.
 
 ## Inviting people
 
-There is no sign-up form and the server sends no e-mail. An admin makes a
-link and passes it on by hand (a message, a chat, a piece of paper).
+There is no sign-up form. An admin makes a link and passes it on by hand (a
+message, a chat, a piece of paper), or, with a mailbox connected under
+Settings > E-mail and alerts ([email.md](email.md)), ticks *Send the link by
+e-mail*. The link is shown on the page either way, and the page says whether
+the e-mail went out.
 
 **Invite links** (*Invite someone*):
 
@@ -63,6 +66,8 @@ link and passes it on by hand (a message, a chat, a piece of paper).
 
 - for someone who forgot their password. The link is `/reset/<token>`,
   valid for **24 hours**, used once; a new link voids the previous one;
+- a changed password or address, however it was changed, voids the links
+  not used yet;
 - setting the new password signs the account out of every browser.
   Paired phones and WebDAV app passwords keep working, unless the admin
   ticks *Also sign out phones and apps* when making the link (for a lost
@@ -74,13 +79,16 @@ Links that expired or were used more than 30 days ago are deleted every
 night (`tidebox:prune-account-links`, 04:45). Until then an expired invite
 stays in the list, where you can make a new link or revoke it.
 
-**Sign-up and e-mail reset stay closed.** `TIDEBOX_REGISTRATION=true`
-would open a public sign-up page where anyone who reaches the server
-creates a member account without a personal quota;
-`TIDEBOX_PASSWORD_RESET=true` would open the "forgot password" form,
-which needs outgoing mail configured (`MAIL_*`). Both default to `false`,
-and `tidebox:doctor` fails while registration is open.
-Invites and reset links replace them.
+**"Forgot your password?"** on the sign-in page is closed until an admin
+switches it on in Settings > E-mail and alerts, which needs a connected
+mailbox. It sends the person a link of the same kind, valid for **one hour**
+([email.md](email.md#forgot-password)). It does not replace a link an admin
+made.
+
+**Sign-up stays closed.** `TIDEBOX_REGISTRATION=true` would open a public
+sign-up page where anyone who reaches the server creates a member account
+without a personal quota. It defaults to `false`, and `tidebox:doctor` fails
+while it is open. Invites replace it.
 
 ## Storage quota
 

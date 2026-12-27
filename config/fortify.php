@@ -162,7 +162,7 @@ return [
 
     'features' => [
         Features::registration(),
-        Features::resetPasswords(),
+        // Password reset is Tidebox's own (routes/web/forgot-password.php).
         Features::emailVerification(),
         Features::twoFactorAuthentication([
             'confirm' => true,

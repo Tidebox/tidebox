@@ -3,10 +3,10 @@
 > **Renamed.** Tidebox was called CloudSpace until December 2026. Some internal
 > names keep the old one on purpose: the systemd units, the system user, folders
 > such as `/opt/cloudspace` and `/mnt/hdd/cloudspace`, the blob paths
-> (`cloudspace/<uid>/...`), the database names, the backup dump names
-> (`cloudspace-db-*.dump`) and the Android package `app.cloudspace`. Settings are
-> read from `TIDEBOX_*` first and from the old `CLOUDSPACE_*` names as a fallback;
-> the old `cloudspace:*` artisan commands still work as hidden aliases.
+> (`cloudspace/<uid>/...`), the database names and the backup dump names
+> (`cloudspace-db-*.dump`). Settings are read from `TIDEBOX_*` first and from the
+> old `CLOUDSPACE_*` names as a fallback; the old `cloudspace:*` artisan commands
+> still work as hidden aliases.
 
 Tidebox keeps your data in two places, and a backup needs both:
 
@@ -25,7 +25,8 @@ failing or stale.
 
 ## What runs when
 
-All times are UTC (the host and the application both run in UTC).
+The two host jobs and the trash purge run in UTC. The Sunday check, and the dump of the Docker
+install, run in the server's time zone, the one chosen at the first run.
 
 | Time | What | Who |
 | --- | --- | --- |
@@ -40,7 +41,7 @@ That table is the bare-metal server. With the Docker install the scheduler conta
 there is no off-machine job until you add one: see [Docker install](#docker-install).
 
 `tidebox:backup` is the only thing that deletes old dumps; the host script never prunes them.
-A run can also be started from Settings > Backups ("Run backup now").
+A run can also be started from Settings > Backups ("Back up now").
 
 ## Configuration
 
@@ -172,6 +173,12 @@ are at hand. Use a `pg_restore` that is not older than the `pg_dump` that wrote 
 
 ## Docker install
 
+Backups made by Tidebox itself (a destination in Settings > Backups) come
+back with one command on a new computer:
+`curl -fsSL https://tidebox.dev/install.sh | sh -s -- restore`
+(`docs/install.md`, "Restoring a whole server"). This section is for the
+database dumps alone, and for copies made by your own tools.
+
 For an installation made by `install/install.sh`. Everything below runs in the install folder
 (`~/tidebox`, or `/opt/tidebox` as root), with `sudo` in front of `docker` when your user is not in
 the `docker` group. Not yet tried end to end, like the restore drill below.
@@ -185,7 +192,7 @@ the `docker` group. Not yet tried end to end, like the restore drill below.
 | The live database | `<data>/postgres` | no: copied while it runs it is not consistent; the dumps restore it |
 | The smart search model | `<data>/ml-models` | not needed: it can be downloaded again |
 
-The scheduler writes a dump every night at 01:30 UTC and keeps 7. Copy the install folder and
+The scheduler writes a dump every night at 01:30 (the server's time zone) and keeps 7. Copy the install folder and
 `<data>/storage` to another disk or machine after that, every day (rsync, restic, a NAS job: any
 tool). Blobs never change once written, so each copy only adds what is new. To have
 Settings > Backups watch that copy, let the job touch a file inside the storage folder when it
@@ -229,7 +236,10 @@ On the same machine or a new one with Docker:
        /var/www/html/storage/backups/db/cloudspace-db-<newest>.dump'
    ```
 
-   A few "does not exist" notices on an empty database are normal.
+   A few "does not exist" notices on an empty database are normal, and so
+   is one error about `transaction_timeout` (the `pg_restore` 17 of the
+   image talks to the PostgreSQL 16 of the stack, which does not know that
+   setting): pg_restore goes on, and ends with "errors ignored on restore: 1".
 
 6. **Bring the schema up to date, void the phone apps' cursors, check the store**:
 
@@ -249,6 +259,9 @@ Lost `APP_KEY`? Two-step sign-in cannot be read any more; remove it with
 every account that used it.
 
 ## Restoring one file
+
+With backups made by Tidebox (0.6.0 and later), use Settings > Backups > Recover files from a
+backup: `docs/backups.md`, "Recovering files". The rest of this section is for the other cases.
 
 A single file does not need a database restore. Find it in Tidebox (it may be in the trash, or
 an older version may be under Versions). If the row exists but the content is gone (fsck reports it

@@ -3,7 +3,10 @@
 namespace App\Services;
 
 use App\Exceptions\BackupFailed;
+use App\Models\BackupDestination;
+use App\Models\BackupRun;
 use App\Models\User;
+use App\Services\Backup\BackupRunner;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -371,6 +374,7 @@ class BackupService
                 ],
             ],
             'stale_after_hours' => $staleHours,
+            'destinations' => $this->destinationStates($staleBefore),
         ];
 
         $status['alert'] = self::alertFrom($status);
@@ -480,11 +484,104 @@ class BackupService
 
     // ── Internals ───────────────────────────────────────────────────────────
 
+    /**
+     * The destinations of the backups Tidebox makes itself (App\Services\Backup),
+     * each with the state of its last backup and its last check:
+     * ok, warning (made without some files), failed, stale (the last good one
+     * is older than stale_after_hours, or none came in that time since it was
+     * added), never (added recently, the first backup is still to come); off
+     * when it is switched off.
+     *
+     * @return list<array{id: int, kind: string, name: string, location: string, enabled: bool, state: string, created_at: ?string, has_backups: bool, space: array<string, mixed>|null, last_ok_at: ?string, last_run: array<string, mixed>|null, check: array{state: string, at: ?string, error: ?string}}>
+     */
+    private function destinationStates(CarbonImmutable $staleBefore): array
+    {
+        try {
+            if (! Schema::hasTable('backup_destinations')) {
+                return [];
+            }
+
+            $destinations = BackupDestination::query()->orderBy('id')->get();
+        } catch (Throwable) {
+            return [];
+        }
+
+        $states = [];
+
+        foreach ($destinations as $destination) {
+            $last = $destination->runs()->where('kind', BackupRun::BACKUP)->where('status', '!=', BackupRun::RUNNING)->latest('started_at')->first();
+            $lastOk = $destination->runs()->where('kind', BackupRun::BACKUP)->whereIn('status', [BackupRun::OK, BackupRun::WARNING])->latest('started_at')->first();
+            $check = $destination->runs()->where('kind', BackupRun::CHECK)->where('status', '!=', BackupRun::RUNNING)->latest('started_at')->first();
+            $lastOkAt = $lastOk?->finished_at ?? $lastOk?->started_at;
+
+            $state = match (true) {
+                ! $destination->enabled => 'off',
+                $last?->status === BackupRun::FAILED => 'failed',
+                // Added recently: the first backup is still to come.
+                $lastOkAt === null => $destination->created_at !== null && $destination->created_at->lessThan($staleBefore) ? 'stale' : 'never',
+                $lastOkAt->lessThan($staleBefore) => 'stale',
+                $last?->status === BackupRun::WARNING => 'warning',
+                default => 'ok',
+            };
+
+            $states[] = [
+                'id' => $destination->id,
+                'kind' => $destination->kind,
+                'name' => $destination->name,
+                'location' => $destination->location(),
+                'enabled' => $destination->enabled,
+                'state' => $state,
+                'created_at' => $destination->created_at?->toIso8601String(),
+                'has_backups' => $destination->repository_id !== null,
+                'space' => $destination->kind === BackupDestination::DISK ? BackupRunner::diskSpace($destination->id) : null,
+                'last_ok_at' => $lastOkAt?->toIso8601String(),
+                'last_run' => $last === null ? null : [
+                    'status' => $last->status,
+                    'started_at' => $last->started_at->toIso8601String(),
+                    'finished_at' => $last->finished_at?->toIso8601String(),
+                    'snapshot_id' => $last->snapshot_id,
+                    'files_new' => $last->files_new,
+                    'files_changed' => $last->files_changed,
+                    'bytes_added' => $last->bytes_added,
+                    'bytes_total' => $last->bytes_total,
+                    'files_total' => $last->files_total,
+                    'error_code' => $last->error_code,
+                    'error' => $last->error,
+                ],
+                // damaged: the check found damage; failed: it could not run
+                // (the disk was not there, the server did not answer).
+                'check' => [
+                    'state' => match (true) {
+                        $check === null => 'never',
+                        $check->status === BackupRun::FAILED => $check->error_code === 'check_failed' ? 'damaged' : 'failed',
+                        default => $check->status,
+                    },
+                    'at' => $check?->started_at->toIso8601String(),
+                    'error' => $check?->error,
+                ],
+            ];
+        }
+
+        return $states;
+    }
+
     /** @param array<string, mixed> $status */
     private static function alertFrom(array $status): ?string
     {
         if ($status['dump']['state'] === 'failed' || $status['check']['state'] === 'problems') {
             return 'failed';
+        }
+
+        foreach ($status['destinations'] ?? [] as $destination) {
+            if ($destination['state'] === 'failed' || $destination['check']['state'] === 'damaged') {
+                return 'failed';
+            }
+        }
+
+        foreach ($status['destinations'] ?? [] as $destination) {
+            if ($destination['state'] === 'stale') {
+                return 'stale';
+            }
         }
 
         if (in_array($status['dump']['state'], ['stale', 'never'], true)

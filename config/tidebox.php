@@ -119,7 +119,35 @@ return [
     */
     'setup_token' => (string) $env('SETUP_TOKEN', ''),
 
+    // Needs a mail server as well (Settings > E-mail and alerts, or MAIL_*):
+    // without one the form stays closed. Also a switch on that page, which
+    // wins over this value.
     'password_reset' => (bool) $env('PASSWORD_RESET', false),
+
+    /*
+    |--------------------------------------------------------------------------
+    | E-mail and alerts (docs/email.md)
+    |--------------------------------------------------------------------------
+    |
+    | Chosen in Settings > E-mail and alerts and laid over these values by
+    | App\Services\ServerSettings. "mail_server" is the server saved there;
+    | null: the MAIL_* values of the environment, or no e-mail at all.
+    | "recipients" empty: the first admin's address. "locale" is the language
+    | of the alerts, the one the page was in when it was saved.
+    |
+    */
+
+    'mail_server' => null,
+
+    'alerts' => [
+        'recipients' => [],
+        'locale' => null,
+        'backup' => true,
+        'space' => true,
+        // Low is less room than this, or than a tenth of the disk (or of
+        // the space given to Tidebox) where that is smaller.
+        'low_space_bytes' => (int) round((float) $env('ALERT_LOW_SPACE_GB', 20) * $gib),
+    ],
 
     'trusted_hosts' => array_map(
         static fn (string $host): string => '^'.preg_quote($host).'$',
@@ -232,6 +260,32 @@ return [
         'stale_after_hours' => (int) $env('BACKUP_STALE_AFTER_HOURS', 36),
         'pg_dump' => $env('BACKUP_PG_DUMP'),
         'schedule' => (bool) $env('BACKUP_SCHEDULE', false),
+
+        // Backups made by Tidebox itself (docs/plan/backups.md): restic
+        // snapshots of the blob store and the database dump, to the
+        // destinations set with tidebox:backup-destination (later in
+        // Settings > Backups). "restic" names the binary (PATH when empty
+        // or a bare name). "disk_mount" is where the backup disk is
+        // mounted (/backup-disk in the Docker image, set by the image),
+        // "disk_host" the same disk as the host sees it (TIDEBOX_BACKUP_DISK,
+        // shown to people). "time" and "keep_*" are the defaults of the
+        // nightly run and its retention; Settings can override them.
+        // "work_path" holds the SSH key, the restic cache and the files a
+        // run stages; it is left out of the snapshots.
+        'restic' => $env('BACKUP_RESTIC', 'restic'),
+        'disk_mount' => $env('BACKUP_DISK_MOUNT'),
+        'disk_host' => $env('BACKUP_DISK'),
+        'work_path' => $env('BACKUP_WORK_PATH', storage_path('app/backup')),
+        'time' => (string) $env('BACKUP_TIME', '01:30'),
+        'keep_daily' => (int) $env('BACKUP_KEEP_DAILY', 7),
+        'keep_weekly' => (int) $env('BACKUP_KEEP_WEEKLY', 4),
+        'keep_monthly' => (int) $env('BACKUP_KEEP_MONTHLY', 12),
+        // Share of the stored data read back by the weekly check.
+        'check_subset' => (string) $env('BACKUP_CHECK_SUBSET', '5%'),
+        // A restic command printing nothing for this long is stuck.
+        'idle_timeout' => (int) $env('BACKUP_IDLE_TIMEOUT', 7200),
+        // Records of past runs are kept this many days.
+        'runs_keep_days' => (int) $env('BACKUP_RUNS_KEEP_DAYS', 90),
     ],
 
     /*
@@ -260,17 +314,41 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Import of archives
+    |--------------------------------------------------------------------------
+    |
+    | Archives downloaded from other clouds (App\Services\Import). The worker
+    | does an import in steps of about "step_seconds", or of "step_media"
+    | photos and videos, and lets everything else that waits go first in
+    | between, the thumbnails of what it just stored included. An archive
+    | with more than "max_entries" files and folders is refused. The list of
+    | what an archive held is kept "keep_days" after the end.
+    |
+    */
+
+    'import' => [
+        'step_seconds' => max(5, (int) $env('IMPORT_STEP_SECONDS', 60)),
+        'step_media' => max(1, (int) $env('IMPORT_STEP_MEDIA', 200)),
+        'max_entries' => max(1, (int) $env('IMPORT_MAX_ENTRIES', 500000)),
+        'keep_days' => max(1, (int) $env('IMPORT_KEEP_DAYS', 30)),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | App releases
     |--------------------------------------------------------------------------
     |
     | Builds of the Android app the server hands out for over-the-air
     | updates (tidebox:app-release, GET /api/v1/app/android/latest).
     | They live outside the user files: <path>/android/<versionCode>/ holds
-    | the APK and its manifest.json; the newest "keep" releases are kept.
-    | "android_package" is the only package name accepted. "build_tools" is
-    | the Android SDK build-tools folder whose aapt2 and apksigner read the
-    | APK at publish time; apksigner runs on the Java of "java_home" (or the
-    | java on PATH when empty).
+    | the APK and its manifest.json; the newest "keep" releases of each
+    | package are kept. "android_package" is the only package that can be
+    | published now. Up to 1.6.0 the app was "app.cloudspace": releases of it
+    | already here stay, and only that app gets them as updates; Settings >
+    | Connections shows them until the server has the new app.
+    | "build_tools" is the Android SDK build-tools folder whose aapt2 and
+    | apksigner read the APK at publish time; apksigner runs on the Java of
+    | "java_home" (or the java on PATH when empty).
     |
     | "feed" is the public release feed (docs/mobile-api.md, "Release
     | feed") that tidebox:app-fetch reads daily to take new releases by
@@ -284,7 +362,7 @@ return [
     'app_releases' => [
         'path' => $env('APP_RELEASES_PATH', storage_path('app/app-releases')),
         'keep' => (int) $env('APP_RELEASES_KEEP', 5),
-        'android_package' => $env('ANDROID_PACKAGE', 'app.cloudspace'),
+        'android_package' => $env('ANDROID_PACKAGE', 'dev.tidebox.app'),
         'build_tools' => env(
             'TIDEBOX_ANDROID_BUILD_TOOLS',
             rtrim((string) (getenv('ANDROID_HOME') ?: (getenv('HOME') ?: '').'/Android/Sdk'), '/').'/build-tools/37.0.0',

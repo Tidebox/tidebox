@@ -22,6 +22,12 @@ use Throwable;
  * refuse to install it over the app anyway, and a server that hands out a
  * differently signed build is the first sign of a stolen publish step.
  *
+ * The app changed its id after 1.6.0 (LEGACY_PACKAGE, now packageName()),
+ * and for Android two ids are two apps: neither updates the other. Releases
+ * of both live side by side here, and "the latest release" is always the
+ * latest of one package. A version code belongs to one release, whatever
+ * its package: it names the folder and the download address.
+ *
  * The manifest is written last (atomically), so a release without one is
  * an interrupted publish and is ignored by every reader.
  */
@@ -30,6 +36,12 @@ class AppReleases
     public const PLATFORM_ANDROID = 'android';
 
     public const MANIFEST = 'manifest.json';
+
+    /**
+     * Package of the app up to 1.6.0. Those versions ask for updates without
+     * naming a package, and releases stored without one are theirs.
+     */
+    public const LEGACY_PACKAGE = 'app.cloudspace';
 
     /** Longest release note per language, in characters. */
     public const NOTES_MAX = 4000;
@@ -48,28 +60,30 @@ class AppReleases
         return $this->root().'/'.self::PLATFORM_ANDROID;
     }
 
-    /** How many releases publish() keeps. */
+    /** How many releases of a package store() keeps. */
     public function keep(): int
     {
         return max(1, (int) config('tidebox.app_releases.keep', 5));
     }
 
+    /** The package that can be published now. */
     public function packageName(): string
     {
-        return (string) config('tidebox.app_releases.android_package', 'app.cloudspace');
+        return (string) config('tidebox.app_releases.android_package', 'dev.tidebox.app');
     }
 
     /**
-     * Manifest of the newest complete release, or null when there is none.
+     * Manifest of the newest complete release of a package, or null when
+     * there is none.
      *
      * @return array<string, mixed>|null
      */
-    public function latest(): ?array
+    public function latest(string $package): ?array
     {
         foreach ($this->versionCodes() as $code) {
             $manifest = $this->find($code);
 
-            if ($manifest !== null) {
+            if ($manifest !== null && $manifest['package_name'] === $package) {
                 return $manifest;
             }
         }
@@ -78,8 +92,36 @@ class AppReleases
     }
 
     /**
-     * Manifest of one release, or null when it is missing, incomplete or
-     * its APK is gone.
+     * Manifest of the release to install on a new phone (the web pages): the
+     * newest one of the current package or, where none has been published
+     * yet, the newest one there is.
+     *
+     * @return array<string, mixed>|null
+     */
+    public function latestToInstall(): ?array
+    {
+        $newest = null;
+
+        foreach ($this->versionCodes() as $code) {
+            $manifest = $this->find($code);
+
+            if ($manifest === null) {
+                continue;
+            }
+
+            if ($manifest['package_name'] === $this->packageName()) {
+                return $manifest;
+            }
+
+            $newest ??= $manifest;
+        }
+
+        return $newest;
+    }
+
+    /**
+     * Manifest of one release of any package, or null when it is missing,
+     * incomplete or its APK is gone. It always names its package.
      *
      * @return array<string, mixed>|null
      */
@@ -111,6 +153,10 @@ class AppReleases
 
         if (! is_file($apk) || filesize($apk) !== (int) ($manifest['size'] ?? -1)) {
             return null;
+        }
+
+        if (! is_string($manifest['package_name'] ?? null) || $manifest['package_name'] === '') {
+            $manifest['package_name'] = self::LEGACY_PACKAGE;
         }
 
         return $manifest;
@@ -191,9 +237,10 @@ class AppReleases
     /**
      * Put an APK in place as the newest release, from its details: read by
      * inspect() (publish()), or taken from the release feed and checked by
-     * App\Services\AppReleaseFeed. Refuses another package, a versionCode
-     * that is not newer and another signing certificate than the latest
-     * release.
+     * App\Services\AppReleaseFeed. Refuses a package other than
+     * packageName(), a versionCode that is not newer than the latest release
+     * of that package or that a release of another package has here, and
+     * another signing certificate than the latest release's.
      *
      * @param  array{package: string, version_code: int, version_name: string, min_sdk: int, target_sdk: int, signing_cert_sha256: string}  $info
      * @param  array{it: string, en: string}  $notes
@@ -224,7 +271,7 @@ class AppReleases
         }
 
         try {
-            $previous = $this->latest();
+            $previous = $this->latest($info['package']);
 
             if ($previous !== null) {
                 if ($info['version_code'] <= (int) $previous['version_code']) {
@@ -236,20 +283,37 @@ class AppReleases
                     ));
                 }
 
-                if (! hash_equals((string) ($previous['signing_cert_sha256'] ?? ''), $info['signing_cert_sha256'])) {
-                    throw new AppReleaseRejected(sprintf(
-                        'The APK is signed with certificate %s, the latest release with %s. Phones would refuse it as an update.',
-                        $info['signing_cert_sha256'],
-                        $previous['signing_cert_sha256'] ?? '?',
-                    ));
-                }
+            }
+
+            // The first release of a package is held against the newest one of
+            // the other package: both ids are signed with the same key.
+            $signed = $previous ?? $this->latestToInstall();
+
+            if ($signed !== null && ! hash_equals((string) ($signed['signing_cert_sha256'] ?? ''), $info['signing_cert_sha256'])) {
+                throw new AppReleaseRejected(sprintf(
+                    'The APK is signed with certificate %s, the latest release with %s. Phones would refuse it as an update.',
+                    $info['signing_cert_sha256'],
+                    $signed['signing_cert_sha256'] ?? '?',
+                ));
+            }
+
+            $taken = $this->find($info['version_code']);
+
+            if ($taken !== null) {
+                // Not of this package, or it would be $previous or older.
+                throw new AppReleaseRejected(sprintf(
+                    'The versionCode %d belongs to a release of %s here (%s). Bump the versionCode.',
+                    $info['version_code'],
+                    $taken['package_name'],
+                    $taken['version_name'] ?? '?',
+                ));
             }
 
             $target = $directory.'/'.$info['version_code'];
 
             if (file_exists($target)) {
                 // A leftover of an interrupted publish of the same version (no
-                // complete release has this code, or latest() would have said so).
+                // complete release has this code, see above).
                 self::removeTree($target);
             }
 
@@ -304,7 +368,7 @@ class AppReleases
 
             @chmod($target.'/'.self::MANIFEST, 0640);
 
-            $this->prune($info['version_code']);
+            $this->prune($info['version_code'], $info['package']);
 
             return $manifest;
         } finally {
@@ -372,11 +436,16 @@ class AppReleases
     }
 
     /**
-     * Keep the newest releases, never the one just published.
+     * Keep the newest releases of the package just published, and always the
+     * published one. Complete releases of another package are left alone; a
+     * folder without a complete release counts like one of this package.
      */
-    private function prune(int $published): void
+    private function prune(int $published, string $package): void
     {
-        $codes = $this->versionCodes();
+        $codes = array_values(array_filter(
+            $this->versionCodes(),
+            fn (int $code): bool => ($this->find($code)['package_name'] ?? $package) === $package,
+        ));
         $keep = array_slice($codes, 0, $this->keep());
 
         foreach ($codes as $code) {

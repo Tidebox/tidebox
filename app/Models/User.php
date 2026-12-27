@@ -3,6 +3,7 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Services\Users\AccountLinks;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -20,6 +21,16 @@ class User extends Authenticatable implements PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
+
+    protected static function booted(): void
+    {
+        // Whatever changes them: the page, a reset link, tidebox:user.
+        static::updated(static function (User $user): void {
+            if ($user->wasChanged(['password', 'email'])) {
+                AccountLinks::forgetResets($user);
+            }
+        });
+    }
 
     /**
      * Get the attributes that should be cast.

@@ -42,6 +42,7 @@
         "uploaded": "Caricato",
         "modified": "Modificato",
         "taken": "Scattata",
+        "description": "Descrizione",
         "trashed": "Spostato nel cestino",
         "checksum": "Checksum SHA-256"
     },

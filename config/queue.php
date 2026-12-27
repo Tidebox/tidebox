@@ -47,6 +47,19 @@ return [
             'after_commit' => false,
         ],
 
+        // Backups (App\Jobs\RunBackup): the same jobs table, worked only by
+        // the backup service (TIDEBOX_QUEUE_CONNECTION=backup). A first
+        // snapshot of a large library can take more than a day, so the
+        // reservation lasts longer than the job may run.
+        'backup' => [
+            'driver' => 'database',
+            'connection' => env('DB_QUEUE_CONNECTION'),
+            'table' => env('DB_QUEUE_TABLE', 'jobs'),
+            'queue' => 'backup',
+            'retry_after' => (int) env('DB_BACKUP_QUEUE_RETRY_AFTER', 691200),
+            'after_commit' => false,
+        ],
+
         'beanstalkd' => [
             'driver' => 'beanstalkd',
             'host' => env('BEANSTALKD_QUEUE_HOST', 'localhost'),

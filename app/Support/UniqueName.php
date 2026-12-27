@@ -26,21 +26,29 @@ final class UniqueName
             return $name;
         }
 
-        [$stem, $extension] = self::split($name);
-
-        $number = 2;
-
-        // "a (2).txt" continues with "a (3).txt", not "a (2) (2).txt".
-        if (preg_match('/\A(.+) \((\d{1,9})\)\z/us', $stem, $match) === 1 && (int) $match[2] >= 2) {
-            $stem = $match[1];
-            $number = (int) $match[2] + 1;
-        }
+        [$stem, $extension, $number] = self::series($name);
 
         do {
             $candidate = self::numbered($stem, $extension, $number++);
         } while ($taken($candidate));
 
         return $candidate;
+    }
+
+    /** Whether $candidate is a name for() may give to something called $name when that is taken. */
+    public static function isVariant(string $candidate, string $name): bool
+    {
+        [$stem, $extension, $first] = self::series($name);
+
+        preg_match_all('/ \((\d{1,9})\)/', $candidate, $numbers);
+
+        foreach ($numbers[1] as $number) {
+            if ((int) $number >= $first && self::numbered($stem, $extension, (int) $number) === $candidate) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -85,6 +93,24 @@ final class UniqueName
         }
 
         return [mb_substr($name, 0, $dot), mb_substr($name, $dot)];
+    }
+
+    /**
+     * What the numbered variants of a name are made of: stem, extension and
+     * the first number.
+     *
+     * @return array{0: string, 1: string, 2: int}
+     */
+    private static function series(string $name): array
+    {
+        [$stem, $extension] = self::split($name);
+
+        // "a (2).txt" continues with "a (3).txt", not "a (2) (2).txt".
+        if (preg_match('/\A(.+) \((\d{1,9})\)\z/us', $stem, $match) === 1 && (int) $match[2] >= 2) {
+            return [$match[1], $extension, (int) $match[2] + 1];
+        }
+
+        return [$stem, $extension, 2];
     }
 
     /** "stem (n)ext", with the stem shortened when the result would be too long. */

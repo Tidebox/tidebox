@@ -3,10 +3,10 @@
 > **Renamed.** Tidebox was called CloudSpace until December 2026. Some internal
 > names keep the old one on purpose: the systemd units, the system user, folders
 > such as `/opt/cloudspace` and `/mnt/hdd/cloudspace`, the blob paths
-> (`cloudspace/<uid>/...`), the database names, the backup dump names
-> (`cloudspace-db-*.dump`) and the Android package `app.cloudspace`. Settings are
-> read from `TIDEBOX_*` first and from the old `CLOUDSPACE_*` names as a fallback;
-> the old `cloudspace:*` artisan commands still work as hidden aliases.
+> (`cloudspace/<uid>/...`), the database names and the backup dump names
+> (`cloudspace-db-*.dump`). Settings are read from `TIDEBOX_*` first and from the
+> old `CLOUDSPACE_*` names as a fallback; the old `cloudspace:*` artisan commands
+> still work as hidden aliases.
 
 One design system for the whole web app, the same as the Android app's:
 Material 3 Expressive with the Tidebox teal-and-amber palette, rounded

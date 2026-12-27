@@ -1077,6 +1077,25 @@ const rowHint = 'block type-body-small text-on-surface-variant';
                         </div>
 
                         <div
+                            v-if="shown.description"
+                            :class="row"
+                            data-details-description
+                        >
+                            <Icon name="notes" :size="20" :class="rowIcon" />
+                            <div class="min-w-0 flex-1">
+                                <dt :class="rowLabel">
+                                    {{ t('details.fields.description') }}
+                                </dt>
+                                <dd
+                                    class="wrap-anywhere whitespace-pre-line"
+                                    :class="rowValue"
+                                >
+                                    {{ shown.description }}
+                                </dd>
+                            </div>
+                        </div>
+
+                        <div
                             v-if="shown.is_trashed && shown.trashed_at"
                             :class="row"
                         >

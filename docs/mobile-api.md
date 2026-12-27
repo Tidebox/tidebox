@@ -3,10 +3,10 @@
 > **Renamed.** Tidebox was called CloudSpace until December 2026. Some internal
 > names keep the old one on purpose: the systemd units, the system user, folders
 > such as `/opt/cloudspace` and `/mnt/hdd/cloudspace`, the blob paths
-> (`cloudspace/<uid>/...`), the database names, the backup dump names
-> (`cloudspace-db-*.dump`) and the Android package `app.cloudspace`. Settings are
-> read from `TIDEBOX_*` first and from the old `CLOUDSPACE_*` names as a fallback;
-> the old `cloudspace:*` artisan commands still work as hidden aliases.
+> (`cloudspace/<uid>/...`), the database names and the backup dump names
+> (`cloudspace-db-*.dump`). Settings are read from `TIDEBOX_*` first and from the
+> old `CLOUDSPACE_*` names as a fallback; the old `cloudspace:*` artisan commands
+> still work as hidden aliases.
 
 This is the contract between a Tidebox server and the native Tidebox
 Android app (an iOS app would use the same contract).
@@ -2432,8 +2432,13 @@ group is offered again). Answers `{"tier": ..., "signature": ...}`.
 ## App updates (app_updates)
 
 The app is installed by hand (sideloaded APK, no store), then keeps itself
-up to date from the server it is paired with. The owner publishes every
-release build on the server with
+up to date from the server it is paired with. Its package is
+`dev.tidebox.app`; up to 1.6.0 (`versionCode` 13) it was `app.cloudspace`. For
+Android these are two apps: neither updates the other, and the new one is
+installed next to the old one and paired again. A server can hold releases
+of both and offers each app only its own.
+
+The owner publishes every release build on the server with
 
 ```sh
 php artisan tidebox:app-release tidebox-1.1.0.apk --notes-it="..." --notes-en="..."
@@ -2441,13 +2446,17 @@ php artisan tidebox:app-release tidebox-1.1.0.apk --notes-it="..." --notes-en=".
 
 (the app repository's `scripts/release.sh` builds, signs and runs it). The
 command reads the APK with the Android build tools (`aapt2`, `apksigner`)
-and refuses it unless its package is `app.cloudspace`, its signature
-verifies, its `versionCode` is greater than the latest release's and its
-signing certificate is the latest release's. The releases live outside the
-user files, in `storage/app/app-releases/android/<versionCode>/` (APK and
-`manifest.json`); the newest five are kept. Settings > Connections of the
-web app shows the latest version with a download link for the first,
-manual install.
+and refuses it unless its package is `dev.tidebox.app`
+(`TIDEBOX_ANDROID_PACKAGE`), its signature verifies, its `versionCode` is
+greater than that of the latest release of the same package and its signing
+certificate is that release's. A `versionCode` belongs to one release,
+whatever its package: one that a release of the other package has is refused
+too. The releases live outside the user files, in
+`storage/app/app-releases/android/<versionCode>/` (APK and `manifest.json`);
+the newest five of each package are kept. Settings > Connections of the web
+app shows the latest version of `dev.tidebox.app` with a download link for
+the first, manual install; until one is published, the latest version of
+`app.cloudspace`.
 
 A server where nobody runs that command (every Docker install) takes the
 releases from the public **release feed** instead: see
@@ -2458,16 +2467,18 @@ asks only its own server.
 
 `tidebox:app-fetch` reads `TIDEBOX_APP_RELEASES_FEED` once a day (03:47 UTC,
 scheduler) when it is set. The Docker image sets it to
-`https://tidebox.dev/android/latest.json`; bare metal leaves it empty. The
-feed is a JSON object whose `android` member describes the newest release:
+`https://tidebox.dev/android/dev.tidebox.app/latest.json`; bare metal leaves
+it empty. (`https://tidebox.dev/android/latest.json` is the feed of
+`app.cloudspace`, for servers up to 0.5.0: it stays at 1.6.0.) The feed is a
+JSON object whose `android` member describes the newest release:
 
 ```json
 {
   "android": {
-    "package_name": "app.cloudspace",
-    "version_code": 9,
-    "version_name": "1.5.0",
-    "url": "https://tidebox.dev/downloads/tidebox-1.5.0.apk",
+    "package_name": "dev.tidebox.app",
+    "version_code": 14,
+    "version_name": "1.7.0",
+    "url": "https://tidebox.dev/downloads/tidebox-1.7.0.apk",
     "size": 18234567,
     "sha256": "<64 hex: SHA-256 of the APK>",
     "min_sdk": 29,
@@ -2481,10 +2492,12 @@ feed is a JSON object whose `android` member describes the newest release:
 All fields but `notes` are required; `version_code`, `size`, `min_sdk` and
 `target_sdk` are JSON integers. The values are the ones `tidebox:app-release`
 prints when it publishes the same APK, so the release script can write the
-feed from them. A 404, or no `android` member, means "nothing published".
+feed from them. A 404, or no `android` member, means "nothing published":
+the command ends well, also with `--strict`.
 
-The server takes the release only when `package_name` is its package,
-`version_code` is greater than its latest release, `url` is `https://`,
+The server takes the release only when `package_name` is its package
+(`TIDEBOX_ANDROID_PACKAGE`), `version_code` is greater than that of its
+latest release of that package, `url` is `https://`,
 `size` is at most 200 MB, and `signing_cert_sha256` equals
 `TIDEBOX_APP_RELEASES_SIGNING_CERT` (default: the official certificate,
 `da9e61bed50c1670b7293fe5227fe686dcd33407ccf21a3c5a0a561692e0d837`). It then downloads the APK and keeps it only when
@@ -2498,24 +2511,32 @@ day; `php artisan tidebox:app-fetch --strict` shows the reason and exits 1.
 
 ### GET /api/v1/app/android/latest (app_updates)
 
-The manifest of the newest release; `204 No Content` (no body) when none
-has been published.
+The manifest of the newest release of one package; `204 No Content` (no
+body) when the server has none.
+
+Query: `package`, the caller's own package (`dev.tidebox.app`). Left out, it
+means `app.cloudspace`: the app up to 1.6.0 does not send it. A package
+without releases here, an unknown one or a malformed value is `204`.
+
+Servers up to 0.5.0 ignore `package` and answer with the newest release they
+have, which can be `app.cloudspace`: the app must ignore a release whose
+`package_name` is not its own.
 
 ```json
 {
     "platform": "android",
-    "package_name": "app.cloudspace",
-    "version_code": 2,
-    "version_name": "1.1.0",
-    "file_name": "cloudspace-1.1.0.apk",
+    "package_name": "dev.tidebox.app",
+    "version_code": 14,
+    "version_name": "1.7.0",
+    "file_name": "tidebox-1.7.0.apk",
     "size": 9123456,
     "sha256": "4f0c...e1",
     "min_sdk": 29,
     "target_sdk": 37,
     "signing_cert_sha256": "da9e61bed50c1670b7293fe5227fe686dcd33407ccf21a3c5a0a561692e0d837",
-    "notes": { "it": "Aggiornamenti automatici dell'app.", "en": "The app updates itself." },
-    "published_at": "2026-12-09T10:00:00+00:00",
-    "apk_url": "/api/v1/app/android/releases/2/apk"
+    "notes": { "it": "Novità…", "en": "What's new…" },
+    "published_at": "2027-01-09T10:00:00+00:00",
+    "apk_url": "/api/v1/app/android/releases/14/apk"
 }
 ```
 
@@ -2536,13 +2557,14 @@ or no update: it cannot get a build signed by someone else installed.
 Errors: `too_many_requests`.
 
 ```sh
-curl -s "$BASE/api/v1/app/android/latest" -H "Authorization: Bearer $TOKEN"
+curl -s "$BASE/api/v1/app/android/latest?package=dev.tidebox.app" -H "Authorization: Bearer $TOKEN"
 ```
 
 ### GET /api/v1/app/android/releases/{versionCode}/apk (app_updates)
 
-The APK of a release (one of the last five), `application/vnd.android.package-archive`,
-`Content-Disposition: attachment`. Also `HEAD`.
+The APK of a release (one of the last five of its package),
+`application/vnd.android.package-archive`, `Content-Disposition: attachment`.
+Also `HEAD`. It takes no `package`: a version code belongs to one release.
 
 - `Range: bytes=<from>-` answers `206` with `Content-Range` (resume an
   interrupted download); `If-Range` with the `ETag` resumes only while the
@@ -2556,7 +2578,7 @@ Errors (JSON): `not_found` (no such release, or it was pruned),
 
 ```sh
 curl -s -o tidebox.apk -H "Authorization: Bearer $TOKEN" -H 'Range: bytes=0-' \
-  "$BASE/api/v1/app/android/releases/2/apk"
+  "$BASE/api/v1/app/android/releases/14/apk"
 ```
 
 ## People sharing (people_sharing)

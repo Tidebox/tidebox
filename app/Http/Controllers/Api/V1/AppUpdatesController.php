@@ -24,10 +24,17 @@ class AppUpdatesController extends Controller
 {
     public const APK_MIME = 'application/vnd.android.package-archive';
 
-    /** GET /api/v1/app/android/latest: 200 with the manifest, 204 when nothing is published. */
-    public function latest(AppReleases $releases): JsonResponse|HttpResponse
+    /**
+     * GET /api/v1/app/android/latest?package=: 200 with the manifest of the
+     * newest release of that package, 204 when there is none (also for a
+     * package this server does not know). Up to 1.6.0 the app sends no
+     * package and is the one with the old id.
+     */
+    public function latest(Request $request, AppReleases $releases): JsonResponse|HttpResponse
     {
-        $manifest = $releases->latest();
+        $query = $request->query->all();
+        $package = array_key_exists('package', $query) ? $query['package'] : AppReleases::LEGACY_PACKAGE;
+        $manifest = is_string($package) ? $releases->latest($package) : null;
 
         if ($manifest === null) {
             return response()->noContent();
@@ -36,7 +43,10 @@ class AppUpdatesController extends Controller
         return response()->json(self::present($manifest));
     }
 
-    /** GET|HEAD /api/v1/app/android/releases/{versionCode}/apk: the bytes, with ranges. */
+    /**
+     * GET|HEAD /api/v1/app/android/releases/{versionCode}/apk: the bytes, with
+     * ranges. A version code belongs to one release, whatever its package.
+     */
     public function apk(Request $request, AppReleases $releases, string $versionCode): Response
     {
         $manifest = $releases->find((int) $versionCode);

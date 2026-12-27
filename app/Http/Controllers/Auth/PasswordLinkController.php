@@ -13,7 +13,7 @@ use Inertia\Response;
 
 /**
  * GET/POST /reset/{token}: a password reset link an admin made under
- * Settings > Users (reset by e-mail is closed on this server). The person
+ * Settings > Users, or asked for with "Forgot password?". The person
  * sets a new password, every browser of the account is signed out, and
  * they sign in again. Guests only; a used, expired or unknown token all
  * get the same page.

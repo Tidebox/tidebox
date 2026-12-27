@@ -19,13 +19,13 @@
         "text": "Two quick choices before you create your account. You can change them later.",
         "language": "Language",
         "timezone": "Time zone",
-        "timezoneHint": "Used for photo dates and automatic albums. We suggested your browser's."
+        "timezoneHint": "Used for photo dates, automatic albums and the time of the nightly backup. We suggested your browser's."
     },
     "setup": {
         "headTitle": "First run",
         "title": "Your account",
         "description": "Tidebox has one account: yours. You use it in the browser, in the app and over WebDAV.",
-        "emailHint": "Only used to sign in: Tidebox sends no email.",
+        "emailHint": "You sign in with it. Tidebox sends nothing to it until you connect a mailbox.",
         "submit": "Create the account",
         "lockedTitle": "The installation link is needed",
         "lockedText": "To create the account, open the link the installation showed at the end. If you lost it, run this on the server, in the Tidebox folder:"

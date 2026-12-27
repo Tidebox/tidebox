@@ -1,0 +1,100 @@
+{
+    "nav": "E-mail e avvisi",
+    "navHint": "Backup, spazio, inviti",
+    "title": "E-mail e avvisi",
+    "description": "La casella da cui Tidebox scrive, e di cosa ti avvisa.",
+    "saveError": "Non è stato possibile salvare. Riprova.",
+    "empty": {
+        "title": "Tidebox non invia ancora e-mail",
+        "text": "Collega una casella di posta, anche una che usi già. Tidebox la usa solo per spedire, e può:",
+        "backup": "avvisarti quando un backup non riesce o manca da troppo tempo",
+        "space": "avvisarti quando lo spazio sta per finire",
+        "invites": "mandare gli inviti a chi aggiungi",
+        "password": "mandare il link per una nuova password a chi l'ha dimenticata",
+        "connect": "Collega una casella"
+    },
+    "server": {
+        "title": "Casella di posta",
+        "through": "Spedisce con {host}",
+        "mailer": "Spedisce con «{name}»",
+        "fromEnv": "(impostato nel file .env del server)",
+        "edit": "Modifica",
+        "saved": "Casella collegata. Messaggio di prova inviato a {address}.",
+        "lastFailed": "L'ultima e-mail non è partita ({date})",
+        "unreadable": "La password salvata non si può più leggere, perché la chiave del server (APP_KEY) è cambiata. Premi Modifica e inseriscila di nuovo."
+    },
+    "security": {
+        "starttls": "STARTTLS",
+        "ssl": "SSL/TLS",
+        "none": "Nessuna cifratura"
+    },
+    "dialog": {
+        "title": "Collega una casella",
+        "description": "Trovi questi dati nell'aiuto del tuo servizio di posta, alla voce «SMTP» o «posta in uscita».",
+        "host": "Server",
+        "editTitle": "Modifica la casella",
+        "hostPlaceholder": "smtp.example.org",
+        "port": "Porta",
+        "security": "Sicurezza",
+        "noneHint": "Password e messaggi viaggiano in chiaro: va bene solo per un server sulla tua rete.",
+        "username": "Nome utente",
+        "password": "Password",
+        "passwordHint": "Se la casella ha la verifica in due passaggi serve quasi sempre una «password per le app», da creare nelle sue impostazioni di sicurezza.",
+        "passwordKeep": "Lascia vuoto per tenere quella salvata.",
+        "from": "Mittente",
+        "testTo": "Manda una prova a",
+        "testHint": "Tidebox salva la casella solo se la prova parte.",
+        "submit": "Prova e salva",
+        "trying": "Invio della prova…"
+    },
+    "test": {
+        "label": "Invia una prova",
+        "sending": "Invio in corso…",
+        "hint": "A {address}",
+        "sent": "Messaggio di prova inviato a {address}.",
+        "failed": "La prova non è partita"
+    },
+    "remove": {
+        "label": "Scollega la casella",
+        "title": "Scollegare la casella?",
+        "text": "Tidebox dimentica il server e la password. Non riceverai più avvisi, gli inviti si manderanno di nuovo a mano e «Password dimenticata» non sarà disponibile.",
+        "textFallback": "Tidebox dimentica il server e la password, e torna a spedire con il server di posta impostato nel file .env.",
+        "confirm": "Scollega"
+    },
+    "open": {
+        "title": "Problemi in corso",
+        "sent": "Segnalato il {date}",
+        "waiting": "Dal {date}, e-mail non ancora partita"
+    },
+    "alerts": {
+        "title": "Avvisi per te",
+        "description": "Una e-mail quando nasce un problema e una quando è risolto. Mai una al giorno.",
+        "backup": "Backup e file danneggiati",
+        "backupHint": "Un backup non riesce o manca da troppo tempo, o il controllo settimanale trova file danneggiati.",
+        "space": "Spazio quasi finito",
+        "spaceHint": "Restano meno di {size} liberi, o meno di un decimo se lo spazio è più piccolo.",
+        "recipients": "Arrivano a"
+    },
+    "recipients": {
+        "title": "Dove arrivano gli avvisi",
+        "description": "Fino a {n} indirizzi, separati da una virgola.",
+        "label": "Indirizzi"
+    },
+    "people": {
+        "title": "Per chi usa questo server",
+        "password": "Password dimenticata",
+        "passwordHint": "Nella pagina di accesso compare «Password dimenticata?». Chi la usa riceve un link che vale un'ora e funziona una volta sola.",
+        "invites": "Inviti",
+        "invitesHint": "Quando inviti una persona e scrivi il suo indirizzo, il link può partire per e-mail."
+    },
+    "reasons": {
+        "not_configured": "Non c'è nessuna casella collegata.",
+        "unreachable": "Il server di posta non risponde. Controlla il nome, la porta e che questo server sia connesso a Internet.",
+        "tls": "La connessione cifrata non è riuscita. Prova l'altra opzione di sicurezza, con la sua porta (587 per STARTTLS, 465 per SSL/TLS).",
+        "auth": "Il server di posta ha rifiutato nome utente o password. Con la verifica in due passaggi serve una «password per le app».",
+        "rejected": "Il server di posta ha rifiutato il messaggio. Di solito il mittente deve essere l'indirizzo della casella.",
+        "busy": "Il server di posta per ora non accetta messaggi. Riprova tra qualche minuto.",
+        "failed": "Qualcosa non ha funzionato.",
+        "throttled": "Troppi tentativi: aspetta un minuto e riprova."
+    }
+}

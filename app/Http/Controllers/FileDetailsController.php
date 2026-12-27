@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\File;
 use App\Models\FileVersion;
+use App\Models\MediaFacts;
 use App\Models\Share;
 use App\Models\User;
 use App\Services\FileTree;
@@ -99,7 +100,26 @@ class FileDetailsController extends Controller
             // Text the ML service read in the picture (task "ocr"), null
             // when there is none or the owner switched the task off.
             'picture_text' => $own && $file->isImage() ? $texts->of($file) : null,
+            'description' => $own ? $this->describedAs($file) : null,
         ]);
+    }
+
+    /**
+     * GET /files/{file}/description: what another service had written about
+     * a photo (docs/import.md), for the photo viewer. Only for its owner.
+     */
+    public function description(Request $request, File $file): JsonResponse
+    {
+        $this->authorize('view', $file);
+
+        return response()->json([
+            'description' => (int) $file->user_id === (int) $request->user()->id ? $this->describedAs($file) : null,
+        ]);
+    }
+
+    private function describedAs(File $file): ?string
+    {
+        return $file->isFolder() ? null : MediaFacts::of($file)?->description;
     }
 
     /**

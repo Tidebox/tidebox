@@ -6,6 +6,13 @@ One command, on a Linux server (or a Mac) with Docker:
 curl -fsSL https://tidebox.dev/install.sh | sh
 ```
 
+To bring back a whole server from its backups on a new computer, the same
+installer with `restore` ([Restoring a whole server](#restoring-a-whole-server)):
+
+```sh
+curl -fsSL https://tidebox.dev/install.sh | sh -s -- restore
+```
+
 Each release publishes its own installer: `RELEASE` and `PUBLIC_REPO` at
 the top of the script are stamped by `scripts/release/export.sh`, so the
 copy at `https://tidebox.dev/install.sh` (the newest release) and at
@@ -51,14 +58,15 @@ The script is `install/install.sh`. It:
    estimate, not a measurement);
 5. writes `~/tidebox` (`/opt/tidebox` as root): `docker-compose.yml`, a
    private `.env` (mode 600, random `APP_KEY`, database password and setup
-   code) and the `tidebox` helper;
+   code), the `tidebox` helper and the empty `backup-disk` folder (see
+   [Backups](#backups));
 6. with smart search, downloads the model (~630 MB, into
    `<data>/ml-models`, every file checked against the sha256 of its
    manifest; a second run resumes) and the ML image;
    starts PostgreSQL, migrates, takes a first backup, starts the ML
-   service, the app, the worker and the scheduler (and Caddy with a
-   domain), waits until it answers and, with a domain, for the HTTPS
-   certificate;
+   service, the app, the worker, the scheduler and the backup service
+   (and Caddy with a domain), waits until it answers and, with a domain,
+   for the HTTPS certificate;
 7. prints the link that creates the first account (an admin):
    `/setup?token=...`, on the HTTPS address when there is one.
 
@@ -67,7 +75,9 @@ Nothing is overwritten: run again on an installed folder (it has a
 install gets the commands added since, such as `ml`) and says how to manage
 it. A run that stopped
 half way (no image, no network) resumes with the same choices and secrets
-when the same command runs again. It never asks for a password except `sudo`'s.
+when the same command runs again, and brings what the first run wrote up
+to date as `./tidebox update` does (the `backup` service, its folder and
+setting, the helper). It never asks for a password except `sudo`'s.
 
 ## Supported platforms
 
@@ -123,18 +133,21 @@ In the install folder:
 
 | Command | What |
 | --- | --- |
-| `./tidebox status` | the four containers and their health |
-| `./tidebox logs [service]` | follow the logs (app, worker, scheduler, postgres) |
+| `./tidebox status` | the containers and their health |
+| `./tidebox logs [service]` | follow the logs (app, worker, scheduler, backup, postgres) |
 | `./tidebox stop` / `start` | stop, start (also after editing `.env`) |
-| `./tidebox update [X.Y.Z]` | move release-tagged images to the newest release (read from `https://tidebox.dev/install/latest`) or to the one given, pull, back up the database, migrate, restart; images with another tag are only pulled again |
-| `./tidebox backup` | dump the database now |
-| `./tidebox import <folder> [options]` | bring a folder of this server into an account's files (`docs/import.md`; with several accounts add `--user=<e-mail>`) |
+| `./tidebox update [X.Y.Z]` | move release-tagged images to the newest release (read from `https://tidebox.dev/install/latest`) or to the one given, add what newer installers write (the `backup` service), pull, back up the database, migrate, restart; images with another tag are only pulled again |
+| `./tidebox backup [now \| disk \| list \| add \| remove \| test \| key \| check]` | backups of files and database, now or every night ([Backups](#backups)) |
+| `./tidebox restore [disk [<folder>] \| sftp [user@host:/folder] [--port=22] \| s3 [<endpoint>/<bucket>]]` | bring back the files and the database of a backup, while this Tidebox has no accounts ([Restoring a whole server](#restoring-a-whole-server)) |
+| `./tidebox import <folder or ZIPs> [options]` | bring a folder of this server, or the archives of another service, into an account's files (`docs/import.md`, `./tidebox import help`; with several accounts add `--user=<e-mail>`) |
 | `./tidebox ml on` / `off` | smart search: download the model, switch the ML service on and start it; or switch it off (the model stays) |
 | `./tidebox address [local \| domain <name> \| tailscale]` | how people reach it: alone, the mode, the address and the state of its HTTPS; with a mode, switch to it ([How you reach it](#how-you-reach-it)) |
 | `./tidebox link` | the setup link (or the address once set up) |
 
-Data: `<data>/storage` (files, thumbnails, backups in `storage/backups`),
-`<data>/postgres` and, with a domain, `<data>/caddy` (certificates). Other
+Data: `<data>/storage` (files, thumbnails, database dumps in
+`storage/backups`), `<data>/postgres` and, with a domain, `<data>/caddy`
+(certificates); backups made by Tidebox go to the destinations of
+[Backups](#backups). Other
 names for the server go in `TIDEBOX_TRUSTED_HOSTS` in `.env`;
 `./tidebox address` adds the domain or the Tailscale name by itself.
 
@@ -225,39 +238,169 @@ for `domain` and `tailscale` the `proxy` service is added at the end of
 the file. Adding the network means `docker compose down` (never `-v`) and
 up again, so Tidebox restarts once; it is done only when the file has no
 named volumes (every volume the installer writes is a folder of the
-server). `address domain|tailscale` changes nothing at all (no `.bak`, no
-`.env` change) and says why when the file was edited by hand: the port line
-is neither the old one nor the current one; or there is no `proxy` service
-(directly under `services:`) and `services:` is not the last section; or the
-file already has its own `networks:` section; or it has named volumes.
-Then bring it in line with a file written by the current installer by hand.
+server). In every mode, and on `./tidebox update`, the `backup` service
+([Backups](#backups)) is added too when it is missing: at the end of
+`services:`, or before the `networks:` section when that is the only one
+after it. The new file must pass `docker compose config` before it
+replaces the old one. `address domain|tailscale` changes nothing at all
+(no `.bak`, no `.env` change) and says why when the file was edited by
+hand: the port line is neither the old one nor the current one; or there
+is no `proxy` service (directly under `services:`) and `services:` is not
+the last section; or the file already has its own `networks:` section; or
+it has named volumes. Without a `backup` service, every mode and
+`./tidebox update` also stop at a file with no `x-app: &app`, or with
+sections other than `networks:` after `services:` (`update` then goes on
+with the rest). Then bring it in line with a file written by the current
+installer by hand.
 A helper written by an older installer does not know `address`: run the
 installer again on the same folder.
 
 ## More people
 
 The first account is an admin. Under Settings > Users it invites other
-people with a one-time link (the server sends no e-mail), sets their
-storage quota, and makes password reset links. Accounts, roles, quotas,
+people with a one-time link, sets their storage quota, and makes password
+reset links. With a mailbox connected under Settings > E-mail and alerts
+Tidebox can send those links, offer "Forgot your password?", and write to you
+when a backup fails or space runs out: [email.md](email.md). Accounts, roles, quotas,
 disabling, deleting, sharing between accounts and recovery from the shell:
 [users.md](users.md).
 
 ## Backups
 
-The scheduler dumps the database every night at 01:30 UTC into
-`<data>/storage/backups/db` and keeps the last 7 (`TIDEBOX_BACKUP_KEEP`);
-`./tidebox update` and `./tidebox backup` add one each. Those dumps sit on
-the same disk as your files: copy the install folder (its `.env` holds the
-key that encrypts two-step secrets) and `<data>/storage` to another disk or
-machine regularly. Never copy `<data>/postgres` while it runs: the dumps are
-what restores the database. How to restore: `docs/RESTORE.md`, section
-*Docker install*.
+Tidebox backs up the files and the database by itself, every night, with
+restic: encrypted, to a second disk of this computer, another server over
+SFTP, or S3-compatible storage. What a backup holds, the destinations,
+errors and restoring by hand: [backups.md](backups.md).
+
+Until a destination is set up, the scheduler only dumps the database every
+night at 01:30 (server time zone) into `<data>/storage/backups/db` and keeps the last 7
+(`TIDEBOX_BACKUP_KEEP`); `./tidebox update` takes one before it migrates.
+Those dumps sit on the same disk as your files. Never copy
+`<data>/postgres` while it runs: the dumps are what restores the database.
+How to restore: [Restoring a whole server](#restoring-a-whole-server) for the
+backups Tidebox makes; the dumps alone: `docs/RESTORE.md`, section *Docker install*.
+
+The backups run in the `backup` service of `docker-compose.yml`: the same
+image working only the backup jobs, with 1 GB of memory, and the only
+service that sees the backup disk. `./tidebox update` adds it to an
+install made before it, with the `backup-disk` folder and
+`TIDEBOX_BACKUP_DISK=` in `.env`. The commands, in the install folder:
+
+| Command | What |
+| --- | --- |
+| `./tidebox backup` or `backup now [--destination=ID]` | back up now to every enabled destination (with none yet, only the database dump) |
+| `./tidebox backup disk` | the backup disk in use, and the disks mounted at `/mnt`, `/media`, `/media/<user>/<label>`, `/run/media/<user>/<label>` (on a Mac `/Volumes`), with file system, size and free space; the disk of Tidebox's files is marked |
+| `./tidebox backup disk <folder>` | use the disk mounted there ([The backup disk](#the-backup-disk)) |
+| `./tidebox backup disk --off` | stop using it; its destination then reports the disk as missing until `./tidebox backup remove <id>` |
+| `./tidebox backup list` | the destinations and their last backup |
+| `./tidebox backup add sftp user@host:/folder [--port=22]` | another server over SFTP (it shows the line for that server's `authorized_keys`) |
+| `./tidebox backup add s3 <endpoint>/<bucket>[/prefix] --access-key=<key> [--region=<region>]` | S3-compatible storage (it asks the secret key) |
+| `./tidebox backup test <id>` / `remove <id>` | try a destination, or forget it (its backups stay there) |
+| `./tidebox backup key` | show the recovery key |
+| `./tidebox backup check` | read part of each backup back |
+
+They run `tidebox:backup-run`, `tidebox:backup-destination` and
+`tidebox:backup-check` in a one-off container of the `backup` service.
+With the first destination Tidebox shows the **recovery key**: keep it
+away from the server (a password manager, on paper). Without it no backup
+can be opened, by you or by anyone.
+
+### Restoring a whole server
+
+On a new computer with Docker (the old one broke, or its disk did):
+
+```sh
+curl -fsSL https://tidebox.dev/install.sh | sh -s -- restore
+```
+
+The installer asks the same as a new install (language, folder, port, how
+people reach it, smart search), sets everything up without making an
+account, and runs `./tidebox restore`, which asks:
+
+1. where the backups are: a disk plugged into this computer (the folder
+   where it is mounted, the one holding `tidebox-backup/`; the disk then
+   stays the backup disk), another server over SFTP (`user@host:/folder`
+   and its SSH port: this computer makes a new SSH key, and shows the line to add to that
+   server's `authorized_keys` after you confirm its host key), or S3
+   storage (endpoint, bucket, keys);
+2. the recovery key;
+3. which backup (the newest is proposed).
+
+It then brings the files back into `<data>/storage/blobs` (a restore cut
+short starts again where it stopped), loads the database of the backup,
+puts the old server's `APP_KEY` into `.env`, brings the schema up to
+date, voids the phone apps' sync cursors (`tidebox:file-changes --reset`),
+checks every file (`tidebox:fsck`) and starts Tidebox. You sign in with
+your old account. Thumbnails are not in a backup: they are made again in
+the background. When the address changed, phones and programs connected
+to the old one must connect again. Backups go on into the same
+destinations; other servers over SFTP need the line of this computer's
+new key, shown at the end, in their `authorized_keys`, and after a
+restore from another server the backup disk is chosen again with
+`./tidebox backup disk <folder>`.
+
+`./tidebox restore` alone does the same in an installed Tidebox, only
+while it has **no accounts** (a fresh install, or one whose data folder
+was lost): it never replaces a server in use, and leaves it running. To
+restore next to one, install a second Tidebox in another folder:
+`curl -fsSL https://tidebox.dev/install.sh | TIDEBOX_DIR=~/tidebox-2 sh -s -- restore`.
+If the other one runs, the new one starts with its backups off, because two servers must not write into
+the same ones. For the same reason keep the old server off after a restore on
+another computer. A backup made by a newer
+Tidebox needs `./tidebox update X.Y.Z` first. The questions need a
+terminal, so `TIDEBOX_YES=1` does not apply.
+
+### The backup disk
+
+Docker cannot see the computer's disks, so the disk is chosen here.
+`./tidebox backup disk /mnt/backup`:
+
+1. refuses a folder on the same file system as `TIDEBOX_DATA_DIR` or as
+   `/`: a backup on the disk it protects is lost with it, and a mount
+   point with no disk mounted is a folder of the system disk. It also
+   refuses FAT32 disks (no files over 4 GB, no permissions);
+2. makes `tidebox-backup/` there, owned by the containers' user (uid 1000;
+   with `sudo` when your user may not, and it says why; not on a Mac,
+   where Docker Desktop maps owners), with the marker file
+   `tidebox-backup/.tidebox-backup-disk` in it;
+3. checks from a container that uid 1000 can write there. exFAT and NTFS
+   disks have no owners of their own: mount them with `uid=1000,gid=1000`;
+4. sets `TIDEBOX_BACKUP_DISK` in `.env` to that folder and recreates the
+   `backup` service, which mounts it at `/backup-disk` (when the service
+   does not start, the old value comes back);
+5. adds the disk as a destination (`tidebox:backup-destination add disk`;
+   with the first destination, the recovery key appears).
+
+While no disk is chosen, the service mounts the empty `backup-disk` folder
+of the install folder. A backup writes nothing where the marker is
+missing, so a disk that is not plugged in never fills the system disk.
+
+Mount the disk always at the same place: a disk that shows up at another
+folder after a restart is not seen until `./tidebox backup disk` runs
+again. For example, in `/etc/fstab` (the UUID from `blkid`):
+
+```
+UUID=<uuid>  /mnt/backup  ext4  defaults,nofail  0  2
+```
+
+`nofail` lets the server start without the disk. Give the mount point
+itself, not a folder inside the disk, and prefer a fixed one to the
+desktop's `/media/<user>/<label>`: Docker does not start the `backup`
+service while its folder does not exist (`./tidebox start` and `update`
+warn about it). On Linux the disk is mounted with `bind.propagation:
+rslave`, so a disk mounted at that folder after the service started is
+seen; it is left out with Docker Desktop, and where the folder's mount is
+private, as Docker would refuse it. A disk that is unplugged while the
+service runs stays held by it: stop the service first
+(`docker compose stop backup`), and run `./tidebox start` once the disk is
+back.
 
 ## Android app updates
 
-The scheduler checks the public release feed (`https://tidebox.dev/android/latest.json`)
-once a day and keeps new versions of the Android app on this server, so a
-paired phone updates itself from here. Only releases signed with the
+The scheduler checks the public release feed
+(`https://tidebox.dev/android/dev.tidebox.app/latest.json`) once a day and
+keeps new versions of the Android app on this server, so a paired phone
+updates itself from here. Only releases signed with the
 official certificate are taken (`docs/mobile-api.md`, *Release feed*). To
 turn it off, set `TIDEBOX_APP_RELEASES_FEED=` (empty) in `.env` and
 `./tidebox start`; check by hand with
@@ -308,9 +451,10 @@ nothing else from `.env`.
 | `TIDEBOX_ML_IMAGE` | the published ML image |
 | `TIDEBOX_MODELS_URL` | where the model files are downloaded from |
 | `TIDEBOX_IMAGE` | the published image |
-| `TIDEBOX_NAME` | Docker Compose project name, `tidebox` |
+| `TIDEBOX_NAME` | Docker Compose project name: `tidebox`, or `tidebox-2`… when another folder of this computer already uses it |
 | `TIDEBOX_LANG` | `it` or `en`, from `LANG` |
 | `TIDEBOX_YES=1` | accept every proposal, ask nothing |
+| `TIDEBOX_RESTORE=1` | the same as `restore`: bring back a server from its backups (asks in the terminal) |
 
 ## Syncing a computer
 

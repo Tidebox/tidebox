@@ -3,6 +3,8 @@ import { Link, router, usePage } from '@inertiajs/vue3';
 import { computed, ref } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { index as backups } from '@/actions/App/Http/Controllers/Settings/BackupsController';
+import { index as email } from '@/actions/App/Http/Controllers/Settings/EmailController';
+import { index as imports } from '@/actions/App/Http/Controllers/Settings/ImportsController';
 import { index as intelligence } from '@/actions/App/Http/Controllers/Settings/IntelligenceController';
 import { index as storage } from '@/actions/App/Http/Controllers/Settings/StorageController';
 import { index as users } from '@/actions/App/Http/Controllers/Settings/UsersController';
@@ -120,6 +122,13 @@ const entries = computed<Entry[]>(() => [
             ? t('settings.nav.storageUsed', { used: storageUsed.value })
             : undefined,
     },
+    {
+        key: 'import',
+        title: t('import.nav'),
+        icon: 'move_to_inbox',
+        href: imports(),
+        summary: t('import.navHint'),
+    },
     ...(canManageUsers.value
         ? [
               {
@@ -145,6 +154,17 @@ const entries = computed<Entry[]>(() => [
                             ? t('backup.alert.chipStale')
                             : t('settings.nav.backupsHint'),
                   warn: !!backupAlert.value,
+              },
+          ]
+        : []),
+    ...(canManageUsers.value
+        ? [
+              {
+                  key: 'email',
+                  title: t('email.nav'),
+                  icon: 'outgoing_mail',
+                  href: email(),
+                  summary: t('email.navHint'),
               },
           ]
         : []),

@@ -3,10 +3,10 @@
 > **Renamed.** Tidebox was called CloudSpace until December 2026. Some internal
 > names keep the old one on purpose: the systemd units, the system user, folders
 > such as `/opt/cloudspace` and `/mnt/hdd/cloudspace`, the blob paths
-> (`cloudspace/<uid>/...`), the database names, the backup dump names
-> (`cloudspace-db-*.dump`) and the Android package `app.cloudspace`. Settings are
-> read from `TIDEBOX_*` first and from the old `CLOUDSPACE_*` names as a fallback;
-> the old `cloudspace:*` artisan commands still work as hidden aliases.
+> (`cloudspace/<uid>/...`), the database names and the backup dump names
+> (`cloudspace-db-*.dump`). Settings are read from `TIDEBOX_*` first and from the
+> old `CLOUDSPACE_*` names as a fallback; the old `cloudspace:*` artisan commands
+> still work as hidden aliases.
 
 Branch `pkg/photo-intel`. What Tidebox reads from the photos and videos
 themselves (EXIF, ffprobe), how it is stored, and the fields the gallery,
@@ -112,7 +112,20 @@ Columns: `width`, `height` (as stored in the file), `orientation` (EXIF
 `place_city`, `place_city_it`, `place_region`, `place_region_it`,
 `place_country` (ISO code), `inspected_at`.
 
-Filled by:
+What another service knew about a photo is in the table `media_facts`, written
+by an import (`docs/import.md`): `file_id`, `source`, `source_path`, `loose`,
+`taken_at`, `gps_lat`, `gps_lng`, `gps_alt`, `description`. A file has a row
+for each content it had since (`source_path` is the `disk_path` it is about),
+so an older version that is restored finds its own again.
+`MediaMetadata::preferred()` has the rule for the date: the one in the
+content, unless there is none or the service's is more than 24 hours away. A
+`loose` row only fills a gap: new content gets one from the content it
+replaces (`File::replaceContents()`), an edited copy or the video of a live
+photo from its photo. A position is taken from `media_facts` when the content
+has none. Copies take what is known about their content along, copies for
+another account only the date.
+
+`media_metadata` is filled by:
 
 - `App\Listeners\QueueMediaInspection` on every new content (upload, editor,
   WebDAV, copies, overwrite, restored version), which queues

@@ -34,10 +34,10 @@ const props = defineProps<{
     canResetPassword: boolean;
 }>();
 
-// Tidebox is a single-owner installation: registration and password reset
-// are closed unless the server switches them on (tidebox.registration,
-// tidebox.password_reset). The links only exist while the feature does;
-// the account is created and recovered with `php artisan tidebox:user`.
+// Registration and "Forgot password?" are closed unless an admin switches
+// them on (TIDEBOX_REGISTRATION; Settings > E-mail and alerts). The links
+// only exist while the feature does; without them an admin invites people
+// and makes password links under Settings > Users.
 const page = usePage();
 const features = computed(
     () => page.props.features as SharedFeatures | undefined,

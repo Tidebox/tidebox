@@ -9,6 +9,214 @@ The Android app has its own changelog in its repository.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-28
+
+Tidebox makes its own backups and restores a whole server from them with one
+command, imports the exports of other clouds, writes e-mails, and works with
+the new Android app, now open source.
+
+Updating from an older version with Docker: run the installer again, as the
+same user (`curl -fsSL https://tidebox.dev/install.sh | sh`, or
+`... | TIDEBOX_DIR=<folder> sh` if Tidebox is not in the usual folder). On an
+installed folder it only refreshes the `tidebox` command. Then run
+`./tidebox update` in that folder. In this order the update also adds the new
+`backup` service; if you updated first, run the installer and
+`./tidebox update` once more. Then each phone needs the new app once (see
+Changed). Without Docker: install restic and the OpenSSH client if you want
+the new backups, and add `backup` to the queues of the worker
+(`docs/backups.md`). The four database migrations are additive and quick, and
+each has a working `down()`.
+
+### Added
+
+- Backups of the whole server, made by Tidebox itself with restic: every
+  night the database is dumped, then the files of every account (with
+  versions and trash), the dump and what a restore needs (APP_KEY, the
+  server settings) go into an encrypted, deduplicated snapshot. Thumbnails
+  and previews are left out because they are made again. Destinations: a
+  second disk of the same computer (`./tidebox backup disk /media/disk`),
+  another server over SFTP, signed in with a key of Tidebox's own and
+  trusted only with the host key you confirmed, or S3-compatible storage
+  (`./tidebox backup add sftp|s3 ...`), from the terminal or from
+  Settings > Backups.
+- One recovery key opens every backup. It is made with the first
+  destination and shown once, in the terminal or on the page
+  (`./tidebox backup key` gives it again, and so do Download and Show in
+  Settings > Backups after your password). Keep it away from the server: without it
+  the backups cannot be read.
+- Retention: 7 daily, 4 weekly and 12 monthly backups by default
+  (`TIDEBOX_BACKUP_KEEP_DAILY`, `TIDEBOX_BACKUP_KEEP_WEEKLY`,
+  `TIDEBOX_BACKUP_KEEP_MONTHLY`); the space of removed backups is freed on
+  Sundays. A weekly check reads 5 % of the stored data back
+  (`TIDEBOX_BACKUP_CHECK_SUBSET`). The backup runs at
+  `TIDEBOX_BACKUP_TIME` (default `01:30`) in the time zone chosen at the
+  first run.
+- Settings > Backups shows whether your files are safe, where the backups
+  go and how each destination is doing (last backup, free space on the
+  disk), and the last runs with the reason of any failure. From the page
+  you add a disk, another server (the page shows its host key to compare
+  and the line for its `authorized_keys`) or S3 storage, test and check a
+  destination, turn it off or remove it, choose the time of the nightly
+  backup and how many to keep, and download the recovery key. "Back up
+  now" hands the backup to the backup service and the page follows it
+  with a progress bar. In Docker the disk is still chosen in the terminal
+  (`./tidebox backup disk`), since only the backup service sees it.
+- Restore a whole server from its backups with one command on a new
+  computer: `curl -fsSL https://tidebox.dev/install.sh | sh -s -- restore`
+  installs Tidebox as usual, then asks where the backups are (a disk,
+  another server, S3 storage), the recovery key and which backup, brings
+  back the files, the database and APP_KEY, checks every file and starts
+  Tidebox; you sign in with your old account. In an installed Tidebox that
+  has no accounts yet, `./tidebox restore` does the same. It never runs
+  into a server with accounts, which keeps running, reads the backups
+  without writing to them, and a restore cut short starts again where it
+  stopped. Thumbnails are made again in the background. Backups then go on
+  into the same destinations (switched off when another Tidebox runs on the
+  same computer): other servers over SFTP get the line of the new computer's
+  SSH key, shown at the end of the restore and by `./tidebox backup test`
+  when a server refuses it.
+- Recover files from a backup in Settings > Backups: choose a backup, look
+  through your own files as they were then (by folder, by name, or only
+  what is not there any more) and bring back the ones you need. They come
+  back in a new folder, "Recovered on <date>", and nothing you have now is
+  replaced; photos and videos show in Photos. For admins, each with their
+  own files only. Next to it, "If the server breaks" shows how to restore
+  everything on another computer.
+- New commands: `tidebox:backup-run`, `tidebox:backup-check`,
+  `tidebox:backup-destination` (list, add, test, enable, disable, init,
+  remove, key) and `tidebox:restore`; in the helper,
+  `./tidebox backup now|disk|list|add|test|init|enable|disable|remove|key|check`
+  and `./tidebox restore`.
+- New `backup` service in `docker-compose.yml`, added to existing installs
+  by the `./tidebox update` of this version's helper: the same image working
+  only the backup queue, with 1 GB of memory, and the only service that sees
+  the backup disk (`TIDEBOX_BACKUP_DISK`, mounted at `/backup-disk`). A backup refuses to
+  write when the disk is not connected, so an unplugged disk never fills
+  the system disk.
+- The Docker image includes restic and the OpenSSH client.
+- E-mail and alerts (Settings, for admins): connect a mailbox, also one you
+  already use, and Tidebox can write to you. The mailbox is saved only once
+  a test message went out through it, otherwise the page says what is wrong;
+  its password is stored encrypted. `MAIL_*` in `.env` still works, and the
+  mailbox saved on the page wins over it.
+- Alerts by e-mail: a backup that failed or is late, damaged backups or
+  files, and space running out (less than `TIDEBOX_ALERT_LOW_SPACE_GB`,
+  default 20, or less than a tenth of a smaller disk). One e-mail when a
+  problem appears and one when it is over, never one a day. They go to the
+  first admin, or to up to five addresses.
+- Invites and password reset links can be sent by e-mail from Settings >
+  Users. The page still shows the link to copy, and says whether the e-mail
+  went out.
+- "Forgot your password?" on the sign-in page, off until an admin switches it on
+  in Settings > E-mail and alerts: a link by e-mail, valid for one hour and
+  only once. The page gives the same answer whether or not the account
+  exists.
+- New command `tidebox:alerts` (every 15 minutes; `--list` shows what every
+  check says without sending), and an `e-mail` line in `tidebox:doctor`.
+  One additive database migration (`server_alerts`).
+- `tidebox:import` takes ZIP archives as they are (`--from=zip`, `google` or
+  `icloud`), so an export of another cloud goes in without unpacking it
+  first. The archives are read before anything is written, to say what they
+  hold, the space needed and which parts seem to be missing. Every file is
+  checked against the archive's checksum, nothing that exists is replaced,
+  and an interrupted import goes on where it was, also after a power cut.
+  New settings with their defaults: `TIDEBOX_IMPORT_MAX_ENTRIES` (500000),
+  `TIDEBOX_IMPORT_KEEP_DAYS` (30), `TIDEBOX_IMPORT_STEP_SECONDS` (60) and
+  `TIDEBOX_IMPORT_STEP_MEDIA` (200). One additive database migration
+  (`imports`, `import_archives`, `import_entries`).
+- Exports of Google Photos (`tidebox:import <folder> --from=google`) keep
+  what Google knew about the photos: date, place, description, favourites
+  and albums, also when a photo and its information are in different parts of
+  the export. A photo that is in its year and in albums is stored once.
+  Photos already in the account are not stored again, they only gain what
+  they did not have. The trash is never imported; the archive is, unless
+  `--skip-archived` is given to `tidebox:import-archives`. Written from
+  public descriptions of the format and not yet tried on a real export. One
+  additive database migration (`media_facts`, `import_folders`).
+- Settings > Import, for every account: bring photos and files from Google,
+  iCloud or any other service with the ZIP archives it gives. Add them from
+  the computer (also by dropping them on the page) or from the files that
+  are in Tidebox already, see what they hold, what is there already, what
+  seems to be missing and whether it fits, choose what to bring (albums,
+  favourites and descriptions, archived photos) and whether the archives are
+  deleted afterwards. The server does the work and the page can be closed;
+  an import can be stopped and continued, and the page says which files did
+  not come in and why.
+- Exports of iCloud Photos (`tidebox:import <folder> --from=icloud`, or
+  Settings > Import) keep the date, the favourites and the albums, which
+  Apple gives as lists of file names. Photos go to a folder for each year.
+  Deleted photos are never imported, hidden ones only when asked for
+  (`--with-hidden` of `tidebox:import-archives`, or the switch on the page),
+  because here they would be seen among the others. Where several photos have
+  the same name and it is not clear which one a list means, nothing is
+  guessed: the list is kept as a file and the page says how many. Written
+  from public descriptions of the format and not yet tried on a real export.
+- `./tidebox import` takes ZIP archives, one or many
+  (`./tidebox import ~/Downloads/takeout-*.zip --from=google`), next to a
+  folder, and has a help of its own (`./tidebox import help`).
+  `tidebox:import` and `tidebox:import-archives` take several archives,
+  too. Archives whose names are
+  those of a Google or iCloud export are not imported as ordinary ZIPs
+  without asking, because their dates and albums would be lost. An empty
+  path and Tidebox's own folders are refused. An installed Tidebox gets this
+  helper from the installer, run again on the same folder.
+- The description a photo had at another service is shown in its details, in
+  Photos and in Files.
+
+### Changed
+
+- The Android app has a new id, `dev.tidebox.app`, from version 1.7.0: for
+  Android it is another app than the one up to 1.6.0 (`app.cloudspace`), which
+  will not update to it. To move over, once per phone: update the server
+  first, let the uploads of the old app finish, install the new one from
+  Settings > Connections, pair the phone again, turn the camera backup and the
+  offline files on again, then uninstall the old one. Nothing changes on the
+  server, and photos already there are not uploaded twice.
+- The server takes and publishes releases of the new app only
+  (`TIDEBOX_ANDROID_PACKAGE`, default `dev.tidebox.app`), keeps the releases of
+  the old one it already has, and offers each app only its own. With Docker
+  the new app arrives by itself during the night, or at once with
+  `docker compose run --rm --no-deps app php artisan tidebox:app-fetch --strict`;
+  until then Settings > Connections still shows the old one. Without Docker,
+  publish it with `tidebox:app-release` after updating the server.
+- `GET /api/v1/app/android/latest` takes `package`, the id of the app that
+  asks. Without it the answer is the newest release of `app.cloudspace`, as
+  the app up to 1.6.0 expects.
+- New versions of the Android app come from a new address,
+  `https://tidebox.dev/android/dev.tidebox.app/latest.json`, which the Docker
+  image sets by itself. If your `.env` sets `TIDEBOX_APP_RELEASES_FEED` to the
+  old one, remove the line or change it: that feed stays at 1.6.0.
+- `TIDEBOX_PASSWORD_RESET=true` now also needs outgoing mail: without it
+  "Forgot your password?" stays closed instead of accepting requests it cannot
+  answer. Links sent by an older version stop working after the update; ask
+  for a new one.
+- With a backup destination set up, the nightly database dump is part of
+  the backup and no longer runs on its own. The backup alert in the app
+  also turns on when the last backup to a destination failed, or the last
+  good one is older than `TIDEBOX_BACKUP_STALE_AFTER_HOURS`; a destination
+  added less than that ago, with no backup yet, does not raise it.
+- Password reset links not used yet stop working as soon as the password or
+  the e-mail address of the account changes, on the page, with another link
+  or with `tidebox:user --reset-password`.
+- The nightly database dump now runs at its time in the server's time
+  zone (the one chosen at the first run), not in UTC: on a server in
+  Rome it moves from 02:30 to 01:30 local time. The Sunday check of the
+  files moves the same way, to 05:00 local time.
+- Installing a second Tidebox in another folder of the same computer gives
+  it a Docker name of its own (`tidebox-2`), so it no longer takes over the
+  containers of the first. `TIDEBOX_NAME` still wins.
+
+### Fixed
+
+- The arrow of drop-down menus in Settings pointed up while they were
+  closed.
+- The installer no longer stops with "port taken" on a host whose only
+  port tool is the BusyBox `lsof` (Alpine without `ss`): it now falls back
+  to `netstat` there.
+- `./tidebox start` and the installer repair a Tidebox that runs but does not
+  answer because its port was taken when it first started: Docker leaves such
+  a container without its network, also once the port is free.
+
 ## [0.5.0] - 2026-12-22
 
 ### Added
@@ -764,7 +972,8 @@ was built before versioning started and is listed here as one release.
   a strict Content Security Policy, rate limits on sign-in, public shares and
   WebDAV, quota and free-disk limits enforced while streaming.
 
-[Unreleased]: https://github.com/tidebox/tidebox/compare/v0.5.0...main
+[Unreleased]: https://github.com/tidebox/tidebox/compare/v0.6.0...main
+[0.6.0]: https://github.com/tidebox/tidebox/releases/tag/v0.6.0
 [0.5.0]: https://github.com/tidebox/tidebox/releases/tag/v0.5.0
 [0.4.1]: https://github.com/tidebox/tidebox/releases/tag/v0.4.1
 [0.4.0]: https://github.com/tidebox/tidebox/releases/tag/v0.4.0

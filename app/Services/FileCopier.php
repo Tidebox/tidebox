@@ -15,6 +15,7 @@ use App\Exceptions\Files\StorageWriteFailed;
 use App\Exceptions\Files\StoreUnavailable;
 use App\Exceptions\Files\TreeCycle;
 use App\Models\File;
+use App\Models\MediaFacts;
 use App\Support\FileName;
 use App\Support\QuotaGuard;
 use App\Support\StoreMutationLock;
@@ -849,8 +850,38 @@ class FileCopier
                 $this->applyReplacement($plan, $replacement);
             }
 
+            // What a photo's old service knew about it goes with the copy.
+            MediaFacts::copy([
+                ...self::contentOf($plan, $plan->rows, 'id'),
+                ...self::contentOf($plan, $plan->replacements, 'existing'),
+            ]);
+
             return $inserted;
         });
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $rows  of the plan
+     * @return list<array{from: string, was: string|null, to: string, path: string|null, date_only: bool}>
+     */
+    private static function contentOf(CopyPlan $plan, array $rows, string $id): array
+    {
+        $content = [];
+
+        foreach ($rows as $row) {
+            if (isset($row['blob']) && MediaMetadata::isMedia($row['source']['type'] ?? null, $row['source']['mime_type'] ?? null)) {
+                $content[] = [
+                    'from' => (string) $row['source']['id'],
+                    'was' => $row['source']['disk_path'] ?? null,
+                    'to' => (string) $row[$id],
+                    'path' => $row['blob']['path'],
+                    // A description is not in the file somebody shared.
+                    'date_only' => (int) $row['source']['user_id'] !== $plan->userId,
+                ];
+            }
+        }
+
+        return $content;
     }
 
     /**

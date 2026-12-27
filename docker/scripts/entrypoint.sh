@@ -66,7 +66,9 @@ case "$role" in
         shift
         # --max-time: the worker exits every hour and Docker starts it again
         # (memory hygiene); --memory below the container limit.
-        exec php "$APP_DIR/artisan" queue:work database \
+        # TIDEBOX_QUEUE_CONNECTION=backup in the backup service, which
+        # takes only the backup jobs (config/queue.php).
+        exec php "$APP_DIR/artisan" queue:work "${TIDEBOX_QUEUE_CONNECTION:-database}" \
             --queue="${TIDEBOX_QUEUES:-default,thumbs}" \
             --tries=1 --max-time=3600 --memory="${TIDEBOX_WORKER_MEMORY:-128}" \
             --sleep=3 "$@"

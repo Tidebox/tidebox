@@ -13,7 +13,8 @@ use Illuminate\Support\Str;
 
 /**
  * Invite links and password reset links (App\Models\AccountLink): made by
- * an admin, handed out by hand, used once by the person they are for.
+ * an admin, or by "Forgot password?", handed out by hand or by e-mail, used
+ * once by the person they are for.
  *
  * Every use locks the link's row, so one link can never create two
  * accounts or set two passwords. A used, expired or unknown token is the
@@ -96,11 +97,15 @@ final class AccountLinks
      * phones are removed and its app passwords (WebDAV) deleted at once,
      * for a lost or stolen device; otherwise they keep working.
      *
+     * Without $by the person asked for it with "Forgot password?": the link
+     * is short-lived and replaces nothing yet. Once it was sent, call
+     * replaceRequested().
+     *
      * @return array{0: AccountLink, 1: string}
      *
      * @throws AccountActionRefused
      */
-    public function passwordReset(User $user, User $by, bool $signOutDevices = false): array
+    public function passwordReset(User $user, ?User $by, bool $signOutDevices = false): array
     {
         if ($user->isBeingDeleted()) {
             throw AccountActionRefused::beingDeleted();
@@ -113,19 +118,17 @@ final class AccountLinks
         $token = AccountLink::generateToken();
 
         $link = DB::transaction(function () use ($user, $by, $token): AccountLink {
-            AccountLink::query()
-                ->where('kind', AccountLink::PASSWORD_RESET)
-                ->where('user_id', $user->getKey())
-                ->whereNull('used_at')
-                ->delete();
+            if ($by !== null) {
+                self::forgetResets($user);
+            }
 
             $link = new AccountLink;
             $link->forceFill([
                 'kind' => AccountLink::PASSWORD_RESET,
                 'token_hash' => AccountLink::hashToken($token),
                 'user_id' => (int) $user->getKey(),
-                'created_by' => (int) $by->getKey(),
-                'expires_at' => now()->addHours(AccountLink::RESET_HOURS),
+                'created_by' => $by?->getKey(),
+                'expires_at' => $by === null ? now()->addMinutes(AccountLink::REQUESTED_RESET_MINUTES) : now()->addHours(AccountLink::RESET_HOURS),
             ])->save();
 
             return $link;
@@ -135,11 +138,41 @@ final class AccountLinks
 
         Log::info('Password reset link created.', [
             'user' => (int) $user->getKey(),
-            'by' => (int) $by->getKey(),
+            'by' => $by?->getKey(),
             'devices_removed' => $devices,
         ]);
 
         return [$link, $token];
+    }
+
+    /**
+     * The link somebody asked for was sent: earlier ones asked for the same
+     * way stop working. An admin's link stays, so nobody can void it by
+     * typing the address.
+     */
+    public function replaceRequested(AccountLink $sent): void
+    {
+        AccountLink::query()
+            ->where('kind', AccountLink::PASSWORD_RESET)
+            ->where('user_id', $sent->user_id)
+            ->whereNull('created_by')
+            ->whereNull('used_at')
+            ->whereKeyNot($sent->getKey())
+            ->delete();
+    }
+
+    /**
+     * Void every unused reset link of the account, whoever made it. The
+     * User model calls it when the password or the address changes: a link
+     * made before must not undo that.
+     */
+    public static function forgetResets(User $user): void
+    {
+        AccountLink::query()
+            ->where('kind', AccountLink::PASSWORD_RESET)
+            ->where('user_id', $user->getKey())
+            ->whereNull('used_at')
+            ->delete();
     }
 
     /**
@@ -171,6 +204,19 @@ final class AccountLinks
         return $link->kind === AccountLink::INVITE
             ? route('invitation.show', ['token' => $token])
             : route('password-link.show', ['token' => $token]);
+    }
+
+    /**
+     * The address of a link nobody signed in asked for: on APP_URL, never
+     * on the host name the request came with, which the asker chooses.
+     */
+    public function mailUrl(AccountLink $link, string $token): string
+    {
+        $path = $link->kind === AccountLink::INVITE
+            ? route('invitation.show', ['token' => $token], false)
+            : route('password-link.show', ['token' => $token], false);
+
+        return rtrim((string) config('app.url'), '/').$path;
     }
 
     /** The invite behind a token while it can be used, else null. */
@@ -240,7 +286,7 @@ final class AccountLinks
                 'email' => $email,
                 // Hashed by the model cast.
                 'password' => $data['password'],
-                // The instance sends no mail: the address counts as verified.
+                // An admin let the person in: the address counts as verified.
                 'email_verified_at' => now(),
                 'is_admin' => $invite->is_admin,
                 'storage_quota' => $invite->storage_quota ?: null,
@@ -283,13 +329,14 @@ final class AccountLinks
                 return null;
             }
 
+            // Before the password: saving that voids the links not used yet.
+            $link->forceFill(['used_at' => now()])->save();
+
             $user->forceFill([
                 'password' => $password,
                 // A new token makes every "remember me" cookie worthless.
                 'remember_token' => Str::random(60),
             ])->save();
-
-            $link->forceFill(['used_at' => now()])->save();
 
             return $user;
         });

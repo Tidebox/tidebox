@@ -67,6 +67,13 @@ class Albums
         return ['album' => $album->refresh(), ...$result];
     }
 
+    /** The account's album with this name, the oldest one, made when there is none. */
+    public function named(int $userId, string $name): Album
+    {
+        return Album::query()->ownedBy($userId)->where('name', $name)->orderBy('created_at')->orderBy('id')->first()
+            ?? $this->create($userId, $name, [])['album'];
+    }
+
     /**
      * Rename and/or choose the cover (null or '' for the automatic one).
      * Returns the error code when the request cannot be applied: nothing
@@ -107,6 +114,8 @@ class Albums
     public function delete(Album $album): void
     {
         DB::transaction(function () use ($album): void {
+            // The album first, as attach() does.
+            Album::query()->whereKey($album->id)->lockForUpdate()->first();
             DB::table('album_file')->where('album_id', $album->id)->delete();
             $album->delete();
         });
@@ -183,6 +192,8 @@ class Albums
         $removed = 0;
 
         DB::transaction(function () use ($album, $ids, &$removed): void {
+            Album::query()->whereKey($album->id)->lockForUpdate()->first();
+
             foreach (array_chunk($ids, self::CHUNK) as $chunk) {
                 $removed += DB::table('album_file')
                     ->where('album_id', $album->id)
@@ -292,13 +303,13 @@ class Albums
 
         // Runs of white space (tabs, new lines) become one space; invalid
         // UTF-8 makes preg_replace fail and the name empty.
-        $name = trim(preg_replace('/\s+/u', ' ', $name) ?? '');
+        $name = FileName::normalize(trim(preg_replace('/\s+/u', ' ', $name) ?? ''));
 
         if ($name === '' || mb_strlen($name) > Album::NAME_MAX || preg_match('/\p{Cc}/u', $name) === 1) {
             return null;
         }
 
-        return FileName::normalize($name);
+        return $name;
     }
 
     /**

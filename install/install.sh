@@ -21,6 +21,13 @@
 #      waits until it answers (and for the HTTPS certificate);
 #   7. prints the link that creates the owner account in the browser.
 #
+# With "restore" (curl -fsSL https://tidebox.dev/install.sh | sh -s -- restore)
+# it brings back a whole server from a backup Tidebox made instead: steps 1
+# to 5 as above, then ./tidebox restore asks where the backups are (a disk,
+# another server, S3 storage), the recovery key and which backup, puts the
+# files, the database and APP_KEY back, and starts Tidebox; you sign in with
+# your old account.
+#
 # Nothing is overwritten: when the folder already holds an installation it
 # only refreshes the ./tidebox helper and says how to manage it; when an
 # earlier run stopped half way (no .installed marker) it resumes with the
@@ -38,8 +45,10 @@
 #   TIDEBOX_IMAGE     application image
 #   TIDEBOX_ML_IMAGE  ML service image
 #   TIDEBOX_MODELS_URL where the ML model files are downloaded from
-#   TIDEBOX_NAME      Docker Compose project name (tidebox)
+#   TIDEBOX_NAME      Docker Compose project name (tidebox, or tidebox-2... when
+#                     another folder of this computer already uses it)
 #   TIDEBOX_YES=1     accept every proposal, ask nothing
+#   TIDEBOX_RESTORE=1 the same as "restore" (needs a terminal: it asks the key)
 #   TIDEBOX_LANG      it or en           (from LANG)
 #
 # Every step is a function and main runs on the last line, so a download
@@ -49,7 +58,7 @@
 # scripts/release/export.sh stamps both lines for every release (from
 # VERSION and scripts/release/public.env): the copy on tidebox.dev always
 # installs one fixed version, and its images carry the same tag.
-RELEASE="0.5.0"
+RELEASE="0.6.0"
 PUBLIC_REPO="tidebox/tidebox"
 DEFAULT_IMAGE="ghcr.io/$PUBLIC_REPO:$RELEASE"
 DEFAULT_ML_IMAGE="ghcr.io/$PUBLIC_REPO-ml:$RELEASE"
@@ -376,10 +385,27 @@ other_disks() {
 # "tailscale" (private HTTPS by tailscale serve). These functions are
 # loaded by main (eval) and copied into the ./tidebox helper by
 # write_helper, so the installer and "./tidebox address" run the same
-# checks. Their own variables start with a_ and never clobber the caller's.
+# checks, and the installer (when it resumes), "./tidebox update" and
+# "./tidebox address" make the same changes to an older docker-compose.yml.
+# Their own variables start with a_ and never clobber the caller's.
 address_lib() {
     cat <<'LIB'
 a_ok()   { printf '  %s✓%s %s\n' "${OK:-}" "${R:-}" "$1"; }
+# A container whose port was taken when it first started stays without its
+# network, also once the port is free: it runs, but nothing reaches it. Docker
+# never repairs it, so it goes and the next "up" makes it again (nothing is
+# kept inside containers).
+a_heal() {
+    for a_id in $(compose ps -aq 2>/dev/null); do
+        # Not one that shares the network of another container on purpose.
+        case "$($DOCKER inspect -f '{{len .NetworkSettings.Networks}} {{.HostConfig.NetworkMode}}' "$a_id" 2>/dev/null)" in
+            '0 container:'*) continue ;;
+            '0 '*) ;;
+            *) continue ;;
+        esac
+        $DOCKER rm -f "$a_id" >/dev/null 2>&1 || :
+    done
+}
 a_warn() { printf '  %s!%s %s\n' "${WARN:-}" "${R:-}" "$1"; }
 a_no()   { printf '  %s✗%s %s\n' "${KO:-}" "${R:-}" "$1"; }
 a_note() { printf '    %s\n' "$1"; }
@@ -436,7 +462,8 @@ YAML
 port_busy() {
     if command -v ss >/dev/null 2>&1; then
         ss -ltnH 2>/dev/null | awk '{print $4}' | grep -q "[:.]$1\$"
-    elif command -v lsof >/dev/null 2>&1; then
+    elif command -v lsof >/dev/null 2>&1 && ! lsof --help 2>&1 | grep -q BusyBox; then
+        # BusyBox lsof takes no options and always succeeds: netstat below.
         lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1
     elif command -v netstat >/dev/null 2>&1; then
         netstat -an 2>/dev/null | grep LISTEN | grep -q "[:.]$1 "
@@ -743,6 +770,189 @@ proxy_service() {
 YAML
 }
 
+# df_mount PATH: the mount point of the file system that holds PATH.
+df_mount() {
+    df -P "$1" 2>/dev/null | awk 'NR == 2 { if (sub(/^[^ ]+ +[0-9-]+ +[0-9-]+ +[0-9-]+ +([0-9]+%|-) +/, "")) print }'
+}
+
+# mount_propagates PATH: the mount that holds PATH is shared or a slave
+# (/proc/self/mountinfo), as Docker requires for rslave propagation; on a
+# private one (a system without systemd) it would not start the service.
+mount_propagates() {
+    [ -r /proc/self/mountinfo ] || return 1
+    a_mp=$(df_mount "$1")
+    [ -n "$a_mp" ] || return 1
+    TB_MP=$(printf '%s' "$a_mp" | sed 's/\\/\\134/g; s/ /\\040/g') awk '
+        $5 == ENVIRON["TB_MP"] { seen = 1; ok = 0
+            for (i = 7; i <= NF && $i != "-"; i++) if ($i ~ /^(shared|master):/) ok = 1 }
+        END { exit !(seen && ok) }' /proc/self/mountinfo
+}
+
+# The backup service of docker-compose.yml (./tidebox backup): written by
+# the installer, added by ./tidebox update to files written before it.
+# backup_service FOLDER, the folder it mounts now (for the propagation).
+# rslave lets a disk mounted there after the start reach the container; it
+# is left out where Docker cannot do it: Docker Desktop (a Mac, Windows)
+# and a private mount.
+backup_service() {
+    a_prop=1
+    if [ "$(uname -s)" = Darwin ]; then
+        a_prop=0
+    else
+        case "$($DOCKER info --format '{{.OperatingSystem}}' 2>/dev/null)" in
+            *'Docker Desktop'*) a_prop=0 ;;
+        esac
+        if [ "$a_prop" = 1 ] && ! mount_propagates "$1"; then a_prop=0; fi
+    fi
+    cat <<'YAML'
+
+  # The backup jobs (./tidebox backup), with room for restic. Only this
+  # service sees the backup disk: TIDEBOX_BACKUP_DISK in .env, or while
+  # none is chosen the empty ./backup-disk, never written to (no marker).
+  backup:
+    <<: *app
+    command: ["worker"]
+    environment:
+      TIDEBOX_QUEUE_CONNECTION: backup
+      TIDEBOX_QUEUES: backup
+      TIDEBOX_WORKER_MEMORY: "256"
+      GOGC: "50"
+    healthcheck:
+      disable: true
+    volumes:
+      - ${TIDEBOX_DATA_DIR:?}/storage:/var/www/html/storage
+      - type: bind
+        source: ${TIDEBOX_BACKUP_DISK:-./backup-disk}
+        target: /backup-disk
+YAML
+    if [ "$a_prop" = 1 ]; then
+        cat <<'YAML'
+        bind:
+          propagation: rslave
+YAML
+    fi
+    cat <<'YAML'
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+YAML
+}
+
+# backup_dir_make FOLDER: the empty folder mounted while no disk is chosen.
+backup_dir_make() {
+    [ -d "$1" ] || { mkdir -p "$1" && chmod 755 "$1"; }
+}
+
+# backup_env_add FILE: TIDEBOX_BACKUP_DISK in an .env written before it.
+backup_env_add() {
+    grep -q '^TIDEBOX_BACKUP_DISK=' "$1" && return 0
+    if [ -s "$1" ] && [ -n "$(tail -c 1 "$1")" ]; then printf '\n' >>"$1"; fi
+    printf '\n%s\n%s\n%s\n' \
+        '# The backup disk of this computer, chosen with ./tidebox backup disk: the' \
+        '# folder where it is mounted. Empty: none (./backup-disk, never written).' \
+        'TIDEBOX_BACKUP_DISK=' >>"$1"
+}
+
+# The app's port line as older installers wrote it, as a first version of
+# "address" wrote it, and as it is now.
+ports_old='      - "${TIDEBOX_HTTP_PORT:-8080}:8080"'
+ports_mid='      - "${TIDEBOX_HTTP_BIND:-0.0.0.0}:${TIDEBOX_HTTP_PORT:-8080}:8080"'
+ports_new='      - "${TIDEBOX_HTTP_BIND:+${TIDEBOX_HTTP_BIND}:}${TIDEBOX_HTTP_PORT:-8080}:8080"'
+# compose_has_service NAME: a service NAME directly under services:, at
+# the services' own indent (docker-compose.yml of the current folder).
+compose_has_service() {
+    awk -v name="$1" '/^[^[:space:]#]/ { ins = ($0 ~ /^services:[[:space:]]*$/); next }
+        ins && /^[[:space:]]+[^[:space:]#]/ {
+            match($0, /^[[:space:]]+/); if (!ind) ind = RLENGTH
+            if (RLENGTH == ind && $0 ~ ("^[[:space:]]+" name ":[[:space:]]*(#.*)?$")) found = 1 }
+        END { exit !found }' docker-compose.yml
+}
+# compose_plan 0|1: what a docker-compose.yml written by an older
+# installer lacks (fix_ports, add_proxy, add_net, add_backup); 1 = an HTTPS
+# mode, which needs all of it. The backup service goes at the end of
+# services:, before the networks: section when one follows (backup_at). A
+# file edited by hand stops here, before anything is written.
+compose_plan() {
+    fix_ports=0; add_proxy=0; add_net=0; add_backup=0; backup_at=end
+    if grep -qxF "$ports_old" docker-compose.yml || grep -qxF "$ports_mid" docker-compose.yml; then fix_ports=1; fi
+    compose_has_service backup || add_backup=1
+    if [ "$1" = 1 ]; then
+        compose_has_service proxy || add_proxy=1
+        grep -q 'TIDEBOX_SUBNET' docker-compose.yml || add_net=1
+    fi
+    # The last two top-level sections.
+    a_tops=$(grep '^[^[:space:]#]' docker-compose.yml)
+    a_last=$(printf '%s\n' "$a_tops" | tail -n 1)
+    a_prev=$(printf '%s\n' "$a_tops" | tail -n 2 | head -n 1)
+    if [ "$a_last" = 'networks:' ] && [ "$a_prev" = 'services:' ]; then backup_at=networks; fi
+    why=
+    if [ "$1" = 1 ] && [ "$fix_ports" = 0 ] && ! grep -qxF "$ports_new" docker-compose.yml; then
+        why=$(m "la riga della porta dell'app" "the app's port line")
+    elif [ "$add_proxy" = 1 ] && [ "$a_last" != 'services:' ]; then
+        why=$(m 'manca il servizio proxy e services: non è in fondo' 'no proxy service, and services: is not the last section')
+    elif [ "$add_net" = 1 ] && grep -q '^networks:' docker-compose.yml; then
+        why=$(m 'ha già una sezione networks:' 'it already has a networks: section')
+    elif [ "$add_net" = 1 ] && ! vols=$(compose config --volumes 2>/dev/null); then
+        why=$(m 'docker compose config non riesce a leggerlo' 'docker compose config cannot read it')
+    elif [ "$add_net" = 1 ] && [ -n "$vols" ]; then
+        # The network is made again with "down": safe only when every
+        # volume is a folder of this machine (bind mount), as written.
+        why=$(m "volumi con nome ($vols): rifare la rete non è sicuro" "named volumes ($vols): making the network again is not safe")
+    elif [ "$add_backup" = 1 ] && ! grep -Eq '^x-app:[[:space:]]+&app([[:space:]]|$)' docker-compose.yml; then
+        why=$(m 'manca il servizio backup e non c’è x-app: &app' 'no backup service, and no x-app: &app')
+    elif [ "$add_backup" = 1 ] && [ "$a_last" != 'services:' ] && [ "$backup_at" != networks ]; then
+        why=$(m 'manca il servizio backup, e dopo services: non c’è solo networks:' 'no backup service, and services: is followed by more than networks:')
+    fi
+    if [ -n "$why" ]; then
+        echo "$(m "docker-compose.yml è stato cambiato a mano ($why): non ho cambiato niente." "docker-compose.yml was edited by hand ($why): nothing was changed.")"
+        echo "$(m 'Confrontalo con quello che scrive l’installer: docs/install.md, «How you reach it».' 'Compare it with the one the installer writes: docs/install.md, "How you reach it".')"
+        return 1
+    fi
+}
+# compose_write: applies the plan; the new file must pass docker compose
+# config, and the old one stays as docker-compose.yml.bak.
+compose_write() {
+    [ "$fix_ports" = 1 ] || [ "$add_proxy" = 1 ] || [ "$add_net" = 1 ] || [ "$add_backup" = 1 ] || return 0
+    a_blk=
+    if [ "$add_backup" = 1 ]; then a_blk=$(backup_service backup-disk); fi
+    a_tmp=$(mktemp ./.compose.XXXXXX) || return 1
+    # The backup block goes before the comment and blank lines that lead
+    # into networks:, or at the end.
+    TB_OLD=$ports_old TB_MID=$ports_mid TB_NEW=$ports_new TB_BLK=$a_blk TB_AT=$backup_at awk '
+        { l = $0; if (l == ENVIRON["TB_OLD"] || l == ENVIRON["TB_MID"]) l = ENVIRON["TB_NEW"]; line[NR] = l }
+        END {
+            cut = NR + 1
+            if (ENVIRON["TB_AT"] == "networks") {
+                n = 0
+                for (i = 1; i <= NR; i++) if (line[i] == "networks:") n = i
+                if (!n) exit 1
+                cut = n
+                while (cut > 1 && (line[cut - 1] ~ /^#/ || line[cut - 1] ~ /^[[:space:]]*$/)) cut--
+            }
+            for (i = 1; i <= NR; i++) {
+                if (i == cut && ENVIRON["TB_BLK"] != "") print ENVIRON["TB_BLK"]
+                print line[i]
+            }
+            if (cut > NR && ENVIRON["TB_BLK"] != "") print ENVIRON["TB_BLK"]
+        }' docker-compose.yml >"$a_tmp" &&
+        if [ "$add_proxy" = 1 ]; then proxy_service >>"$a_tmp"; fi &&
+        if [ "$add_net" = 1 ]; then networks_block >>"$a_tmp"; fi &&
+        chmod 644 "$a_tmp" || { rm -f "$a_tmp"; return 1; }
+    if ! a_err=$(compose -f "$a_tmp" config -q 2>&1); then
+        rm -f "$a_tmp"
+        echo "$(m 'Il docker-compose.yml aggiornato non passa docker compose config: non ho cambiato niente.' 'The updated docker-compose.yml does not pass docker compose config: nothing was changed.')"
+        printf '%s\n' "$a_err" | tail -n 5 | sed 's/^/    /'
+        return 1
+    fi
+    cp -p docker-compose.yml docker-compose.yml.bak && mv "$a_tmp" docker-compose.yml || { rm -f "$a_tmp"; return 1; }
+    echo "$(m 'docker-compose.yml aggiornato (il vecchio è docker-compose.yml.bak).' 'docker-compose.yml updated (the old one is docker-compose.yml.bak).')"
+    if [ "$add_backup" = 1 ]; then
+        echo "$(m 'Nuovo servizio: backup, per i backup di file e database (./tidebox backup).' 'New service: backup, for backups of files and database (./tidebox backup).')"
+    fi
+    return 0
+}
+
 wait_app() {
     a_i=0
     while [ "$a_i" -lt 60 ]; do
@@ -826,10 +1036,27 @@ LIB
 
 # ── Choices ─────────────────────────────────────────────────────────────────
 
+# The Docker Compose project name: TIDEBOX_NAME, else tidebox, else the first
+# free of tidebox-2, tidebox-3... Two folders with the same name would take
+# over each other's containers.
+project_pick() {
+    PROJECT=${TIDEBOX_NAME:-tidebox}
+    [ -z "${TIDEBOX_NAME:-}" ] || return 0
+    n=2
+    while project_taken "$PROJECT" && [ "$n" -le 20 ]; do
+        PROJECT=tidebox-$n
+        n=$((n + 1))
+    done
+}
+project_taken() {
+    $DOCKER ps -a --filter "label=com.docker.compose.project=$1" \
+        --format '{{.Label "com.docker.compose.project.working_dir"}}' 2>/dev/null \
+        | grep -v -x -F -e "$DIR" | grep -q .
+}
+
 choose_place() {
     if [ "$(id -u)" = 0 ]; then home_dir=/opt/tidebox; else home_dir=$HOME/tidebox; fi
     DIR=${TIDEBOX_DIR:-$home_dir}
-    PROJECT=${TIDEBOX_NAME:-tidebox}
     IMAGE=${TIDEBOX_IMAGE:-$DEFAULT_IMAGE}
     ML_IMAGE=${TIDEBOX_ML_IMAGE:-$DEFAULT_ML_IMAGE}
     MODELS_URL=${TIDEBOX_MODELS_URL:-$DEFAULT_MODELS_URL}
@@ -843,7 +1070,11 @@ choose_place() {
         if write_helper; then
             say "  $(m 'Ho aggiornato il comando ./tidebox.' 'The ./tidebox command is now up to date.')"
         fi
-        say "  $(m 'Per gestirlo:' 'To manage it:') ${AC}cd $DIR && ./tidebox update | status | ml on${R}"
+        if [ "$RESTORE" = 1 ]; then
+            say "  $(m 'Per ripristinarci un backup (solo se non ha ancora account):' 'To restore a backup into it (only while it has no accounts):') ${AC}cd $DIR && ./tidebox restore${R}"
+        else
+            say "  $(m 'Per gestirlo:' 'To manage it:') ${AC}cd $DIR && ./tidebox update | status | ml on${R}"
+        fi
         exit 0
     fi
     if [ -f "$DIR/.env" ]; then
@@ -851,7 +1082,12 @@ choose_place() {
         return
     fi
 
+    project_pick
     section "$(m 'Dove e come' 'Where and how')"
+    if [ "$PROJECT" != tidebox ] && [ -z "${TIDEBOX_NAME:-}" ]; then
+        info "$(m "C'è già un altro Tidebox su questo computer: questo per Docker si chiama $PROJECT." "Another Tidebox is already on this computer: Docker knows this one as $PROJECT.")"
+        say ""
+    fi
     disks=$(other_disks)
     if [ -n "$disks" ]; then
         say "  $(m 'Dischi trovati:' 'Disks found:')"
@@ -1027,6 +1263,15 @@ resume() {
     sed -e "s#^TIDEBOX_IMAGE=.*#TIDEBOX_IMAGE=$IMAGE#" -e "s#^TIDEBOX_ML_IMAGE=.*#TIDEBOX_ML_IMAGE=$ML_IMAGE#" "$DIR/.env" >"$tmp" \
         && chmod 600 "$tmp" && mv "$tmp" "$DIR/.env"
     section "$(m 'Installazione' 'Installing')"
+    # A first run by an older installer: what came since (the backup
+    # service, its folder and setting), as ./tidebox update adds it, and
+    # this installer's helper.
+    backup_dir_make "$DIR/backup-disk" || fail "$(m "Non posso creare $DIR/backup-disk." "Cannot create $DIR/backup-disk.")"
+    backup_env_add "$DIR/.env"
+    if [ -f "$DIR/docker-compose.yml" ]; then
+        (cd "$DIR" && compose_plan 0 && compose_write) 2>&1 | sed 's/^/  /'
+    fi
+    write_helper || fail "$(m "Non posso scrivere $DIR/tidebox." "Cannot write $DIR/tidebox.")"
     case "$ACCESS" in
         domain)
             # Never let Docker create ./Caddyfile as a folder.
@@ -1140,6 +1385,9 @@ summary() {
     else
         row "$(m 'Ricerca' 'Smart search')" "$(m 'spenta' 'off')"
     fi
+    if [ "$RESTORE" = 1 ]; then
+        row "$(m 'Poi' 'Then')" "$(m 'ripristino da un backup (file, database, account)' 'restore from a backup (files, database, accounts)')"
+    fi
     say ""
     yesno "$(m 'Procedo?' 'Go ahead?')" y \
         || fail "$(m 'Installazione annullata: non ho cambiato niente.' 'Installation cancelled: nothing was changed.')"
@@ -1168,11 +1416,13 @@ models_url="$MODELS_URL"
 ml_model="$ML_MODEL"
 ml_files="$ML_MODEL_FILES"
 latest_url="$LATEST_URL"
+app_uid="$APP_UID"
 HEADER
     address_lib >>"$tmp" || return 1
     cat >>"$tmp" <<'HELPER' || return 1
 # Manage this Tidebox (written by install.sh; running the installer again
 # refreshes it).
+start_dir=$PWD
 cd "$(dirname "$0")" || exit 1
 lang=${TIDEBOX_LANG:-$lang_default}
 m() { if [ "$lang" = it ]; then printf '%s' "$1"; else printf '%s' "$2"; fi; }
@@ -1205,61 +1455,6 @@ profiles_edit() {
         END { if (substr(op, 1, 1) == "+") out = out (out == "" ? "" : ",") n; print out }'
 }
 
-# The app's port line as older installers wrote it, as a first version of
-# "address" wrote it, and as it is now.
-ports_old='      - "${TIDEBOX_HTTP_PORT:-8080}:8080"'
-ports_mid='      - "${TIDEBOX_HTTP_BIND:-0.0.0.0}:${TIDEBOX_HTTP_PORT:-8080}:8080"'
-ports_new='      - "${TIDEBOX_HTTP_BIND:+${TIDEBOX_HTTP_BIND}:}${TIDEBOX_HTTP_PORT:-8080}:8080"'
-# A proxy service directly under services:, at the services' own indent.
-compose_has_proxy() {
-    awk '/^[^[:space:]#]/ { ins = ($0 ~ /^services:[[:space:]]*$/); next }
-        ins && /^[[:space:]]+[^[:space:]#]/ {
-            match($0, /^[[:space:]]+/); if (!ind) ind = RLENGTH
-            if (RLENGTH == ind && $0 ~ /^[[:space:]]+proxy:[[:space:]]*(#.*)?$/) found = 1 }
-        END { exit !found }' docker-compose.yml
-}
-# compose_plan 0|1: what a docker-compose.yml written by an older
-# installer lacks (fix_ports, add_proxy, add_net); 1 = an HTTPS mode, which
-# needs all of it. A file edited by hand stops here, before anything is
-# written.
-compose_plan() {
-    fix_ports=0; add_proxy=0; add_net=0
-    if grep -qxF "$ports_old" docker-compose.yml || grep -qxF "$ports_mid" docker-compose.yml; then fix_ports=1; fi
-    [ "$1" = 1 ] || return 0
-    compose_has_proxy || add_proxy=1
-    grep -q 'TIDEBOX_SUBNET' docker-compose.yml || add_net=1
-    why=
-    if [ "$fix_ports" = 0 ] && ! grep -qxF "$ports_new" docker-compose.yml; then
-        why=$(m "la riga della porta dell'app" "the app's port line")
-    elif [ "$add_proxy" = 1 ] && [ "$(grep '^[^[:space:]#]' docker-compose.yml | tail -n 1)" != 'services:' ]; then
-        why=$(m 'manca il servizio proxy e services: non è in fondo' 'no proxy service, and services: is not the last section')
-    elif [ "$add_net" = 1 ] && grep -q '^networks:' docker-compose.yml; then
-        why=$(m 'ha già una sezione networks:' 'it already has a networks: section')
-    elif [ "$add_net" = 1 ] && ! vols=$(compose config --volumes 2>/dev/null); then
-        why=$(m 'docker compose config non riesce a leggerlo' 'docker compose config cannot read it')
-    elif [ "$add_net" = 1 ] && [ -n "$vols" ]; then
-        # The network is made again with "down": safe only when every
-        # volume is a folder of this machine (bind mount), as written.
-        why=$(m "volumi con nome ($vols): rifare la rete non è sicuro" "named volumes ($vols): making the network again is not safe")
-    fi
-    if [ -n "$why" ]; then
-        echo "$(m "docker-compose.yml è stato cambiato a mano ($why): non ho cambiato niente." "docker-compose.yml was edited by hand ($why): nothing was changed.")"
-        echo "$(m 'Confrontalo con quello che scrive l’installer: docs/install.md, «How you reach it».' 'Compare it with the one the installer writes: docs/install.md, "How you reach it".')"
-        return 1
-    fi
-}
-# compose_write: applies the plan; the old file stays as docker-compose.yml.bak.
-compose_write() {
-    [ "$fix_ports" = 1 ] || [ "$add_proxy" = 1 ] || [ "$add_net" = 1 ] || return 0
-    cp -p docker-compose.yml docker-compose.yml.bak || return 1
-    tmp=$(mktemp ./.compose.XXXXXX) || return 1
-    TB_OLD=$ports_old TB_MID=$ports_mid TB_NEW=$ports_new awk '
-        $0 == ENVIRON["TB_OLD"] || $0 == ENVIRON["TB_MID"] { print ENVIRON["TB_NEW"]; next } { print }' docker-compose.yml >"$tmp" &&
-        if [ "$add_proxy" = 1 ]; then proxy_service >>"$tmp"; fi &&
-        if [ "$add_net" = 1 ]; then networks_block >>"$tmp"; fi &&
-        chmod 644 "$tmp" && mv "$tmp" docker-compose.yml || { rm -f "$tmp"; return 1; }
-    echo "$(m 'docker-compose.yml aggiornato (il vecchio è docker-compose.yml.bak).' 'docker-compose.yml updated (the old one is docker-compose.yml.bak).')"
-}
 address_usage() {
     echo "usage: ./tidebox address [local | domain <name> [--email <address>] | tailscale [--port N]]"
     exit 1
@@ -1359,7 +1554,8 @@ address_set() {
         echo "$(m "Tidebox si riavvia sulla sua rete ($subnet): file e database restano." "Tidebox restarts on its own network ($subnet): files and database stay.")"
         compose down || exit 1
     fi
-    compose_write || exit 1
+    # A file that could not be written: the stack starts again as it was.
+    compose_write || { if [ "$add_net" = 1 ]; then compose up -d; fi; exit 1; }
 
     ADDRESS=$(host_address)
     drop=
@@ -1397,7 +1593,7 @@ address_set() {
     else
         # Switching the profile off does not stop a running Caddy: stop and
         # remove it by name, with its profile on for this one call.
-        if compose_has_proxy; then compose --profile https rm -sf proxy >/dev/null 2>&1; fi
+        if compose_has_service proxy; then compose --profile https rm -sf proxy >/dev/null 2>&1; fi
         rm -f Caddyfile
     fi
     compose up -d || exit 1
@@ -1409,10 +1605,675 @@ address_set() {
     echo ""
     echo "$(m 'Indirizzo' 'Address'): $new_url"
 }
+
+# ./tidebox backup (docs/install.md, "Backups"; docs/backups.md). The
+# commands run in a one-off container of the backup service, the only one
+# that mounts the backup disk.
+backup_usage() {
+    echo "usage: ./tidebox backup [now | disk [<folder> | --off] | list | add ... | test | init | enable | disable | remove <id> | key | check]"
+    echo "  now [--destination=ID]    $(m 'backup adesso, verso ogni destinazione attiva' 'back up now, to every enabled destination')"
+    echo "  disk                      $(m 'il disco dei backup in uso e i dischi di questo computer' 'the backup disk in use and the disks of this computer')"
+    echo "  disk <folder> | --off     $(m 'usa il disco montato lì, o smetti di usarlo' 'use the disk mounted there, or stop using it')"
+    echo "  list                      $(m 'le destinazioni e il loro ultimo backup' 'the destinations and their last backup')"
+    echo "  add disk | add sftp user@host:/folder | add s3 <endpoint>/<bucket> --access-key=..."
+    echo "                            $(m 'aggiunge una destinazione' 'add a destination')"
+    echo "  test <id> | remove <id>   $(m 'prova o toglie una destinazione' 'try or remove a destination')"
+    echo "  init <id>                 $(m 'prepara una destinazione nuova o svuotata a ricevere i backup' 'prepare a new or emptied destination for backups')"
+    echo "  enable <id> | disable <id>  $(m 'accende o spegne una destinazione' 'switch a destination on or off')"
+    echo "  key                       $(m 'mostra la chiave di recupero' 'show the recovery key')"
+    echo "  check [--destination=ID]  $(m 'rilegge una parte dei backup' 'read part of the backups back')"
+    exit "$1"
+}
+backup_run() { compose run --rm --no-deps backup php artisan "$@"; }
+backup_need() {
+    compose_has_service backup && return 0
+    echo "$(m 'Questa installazione non ha ancora il servizio backup: lo aggiunge ./tidebox update.' 'This installation has no backup service yet: ./tidebox update adds it.')"
+    exit 1
+}
+# What ./tidebox update adds to an install made before the backup service.
+backup_upgrade() {
+    backup_dir_make backup-disk || {
+        echo "$(m 'Non posso creare la cartella backup-disk.' 'Cannot create the backup-disk folder.')"
+        return 1
+    }
+    backup_env_add .env
+    compose_plan 0 && compose_write
+}
+# A backup disk that is not there: Docker does not start the backup
+# service without its folder.
+backup_disk_warn() {
+    d=$(env_get TIDEBOX_BACKUP_DISK)
+    if [ -n "$d" ] && [ ! -d "$d" ]; then
+        a_warn "$(m "Il disco dei backup ($d) non c'è: il servizio backup parte quando è montato lì, con ./tidebox start. Per non usarlo più: ./tidebox backup disk --off" "The backup disk ($d) is not there: the backup service starts once it is mounted there, with ./tidebox start. To stop using it: ./tidebox backup disk --off")"
+    fi
+}
+backup_now() {
+    if compose_has_service backup; then
+        backup_run tidebox:backup-run "$@"
+    else
+        # An install that ./tidebox update could not bring up to date.
+        compose run --rm --no-deps app php artisan tidebox:backup
+    fi
+}
+df_dev() { df -P "$1" 2>/dev/null | awk 'NR == 2 { print $1 }'; }
+# human_kb KB: e.g. 1,8 TB (1.8 TB in English).
+human_kb() {
+    awk -v k="${1:-0}" -v sep="$(m ',' '.')" 'BEGIN { split("KB MB GB TB PB", u, " "); i = 1
+        while (k >= 1024 && i < 5) { k /= 1024; i++ }
+        s = sprintf(k < 10 ? "%.1f" : "%.0f", k); sub(/\./, sep, s); printf "%s %s", s, u[i] }'
+}
+# fs_type MOUNT: the file system of a mount point (ext4, exfat, apfs...).
+fs_type() {
+    if [ -r /proc/self/mounts ]; then
+        TB_MP=$(printf '%s' "$1" | sed 's/\\/\\134/g; s/ /\\040/g') awk '$2 == ENVIRON["TB_MP"] { t = $3 } END { print t }' /proc/self/mounts
+    else
+        mount 2>/dev/null | TB_MP=$1 awk '{ k = " on " ENVIRON["TB_MP"] " ("; i = index($0, k)
+            if (i) { s = substr($0, i + length(k)); sub(/[,)].*/, "", s); t = s } } END { print t }'
+    fi
+}
+# disk_rows: device, size and free KB, mount point (tab separated) of the
+# disks mounted at /mnt, /media and one or two levels below them (the
+# desktop's /media/<user>/<label>), /run/media/<user>/<label> and, on a
+# Mac, /Volumes/<name>.
+disk_rows() {
+    if [ "$(uname -s)" = Darwin ]; then mac=1; else mac=0; fi
+    df -Pk 2>/dev/null | awk -v mac="$mac" 'NR > 1 {
+        mp = $0
+        if (!sub(/^[^ ]+ +[0-9-]+ +[0-9-]+ +[0-9-]+ +([0-9]+%|-) +/, "", mp)) next
+        if (mp ~ /^\/mnt(\/[^\/]+)?$/ || mp ~ /^\/media(\/[^\/]+)?$/ || mp ~ /^\/media\/[^\/]+\/[^\/]+$/ ||
+            mp ~ /^\/run\/media\/[^\/]+\/[^\/]+$/ || (mac && mp ~ /^\/Volumes\/[^\/]+$/))
+            printf "%s\t%s\t%s\t%s\n", $1, $2, $4, mp }'
+}
+# ./tidebox backup disk: the disk in use, and the disks that could be.
+backup_disk_show() {
+    cur=$(env_get TIDEBOX_BACKUP_DISK)
+    data=$(env_get TIDEBOX_DATA_DIR)
+    data_dev=$(df_dev "$data")
+    root_dev=$(df_dev /)
+    cur_mp=
+    if [ -z "$cur" ]; then
+        echo "$(m 'Disco dei backup: nessuno' 'Backup disk: none')"
+    elif [ -f "$cur/tidebox-backup/.tidebox-backup-disk" ]; then
+        cur_mp=$(df_mount "$cur")
+        type=$(fs_type "$cur_mp")
+        a_ok "$(m 'Disco dei backup' 'Backup disk'): $cur (${type:+$type, }$(human_kb "$(df -Pk "$cur" 2>/dev/null | awk 'NR == 2 { print $4 }')") $(m 'liberi' 'free'))"
+    else
+        a_warn "$(m "Disco dei backup: $cur, ma ora non c'è (manca tidebox-backup/.tidebox-backup-disk): è collegato e montato lì?" "Backup disk: $cur, but it is not there now (no tidebox-backup/.tidebox-backup-disk): is it plugged in and mounted there?")"
+    fi
+    echo "$(m 'File di Tidebox' 'Tidebox files'): $data ($(m 'disco' 'disk') $(df_mount "$data"))"
+    echo ""
+    if [ "$(uname -s)" = Darwin ]; then where=/Volumes; else where='/mnt, /media, /run/media'; fi
+    echo "$(m "Dischi montati in $where:" "Disks mounted in $where:")"
+    tab=$(printf '\t')
+    rows=$(disk_rows | while IFS=$tab read -r dev size free mp; do
+        # Not the startup disk, nor what lives only in memory.
+        [ "$dev" = "$root_dev" ] && continue
+        type=$(fs_type "$mp")
+        case "$type" in
+            tmpfs|devtmpfs|ramfs|overlay|squashfs|autofs|proc|sysfs|devfs|nullfs|cgroup*|fuse.portal|fuse.gvfsd-fuse) continue ;;
+        esac
+        note=
+        if [ "$dev" = "$data_dev" ]; then note="$note  ← $(m 'qui ci sono i file di Tidebox' 'Tidebox files are here')"; fi
+        if [ -n "$cur_mp" ] && [ "$mp" = "$cur_mp" ]; then note="$note  ← $(m 'disco dei backup' 'backup disk')"; fi
+        case "$type" in vfat|msdos|fat|umsdos) note="$note  ($(m 'FAT32: non adatto' 'FAT32: not suitable'))" ;; esac
+        printf '  %-30s %-8s %s, %s %s%s\n' "$mp" "${type:-?}" "$(human_kb "$size")" "$(human_kb "$free")" "$(m 'liberi' 'free')" "$note"
+    done)
+    if [ -n "$rows" ]; then
+        printf '%s\n' "$rows"
+    else
+        echo "  $(m 'nessuno: collega il disco e montalo, per esempio in /mnt/backup' 'none: plug the disk in and mount it, for example at /mnt/backup')"
+    fi
+    echo ""
+    echo "./tidebox backup disk <$(m 'cartella' 'folder')> | --off"
+}
+# need_sudo "why": says why sudo comes next; stops when there is none.
+need_sudo() {
+    if [ -z "$SUDO" ]; then
+        echo "$(m 'Non ci riesco: il disco è in sola lettura, o qui manca sudo.' 'That failed: the disk is read-only, or there is no sudo here.')"
+        exit 1
+    fi
+    echo "$1"
+}
+# ./tidebox backup disk FOLDER: prepares the disk mounted there and gives
+# it to the backup service.
+backup_disk_set() {
+    backup_need
+    path=$1
+    case "$path" in /*) ;; *) path="$start_dir/$path" ;; esac
+    if [ ! -d "$path" ]; then
+        echo "$(m "$path non esiste o non è una cartella." "$path does not exist or is not a folder.")"
+        exit 1
+    fi
+    path=$(cd "$path" && pwd -P) || exit 1
+    case "$path" in
+        *[\$\`\"\\#]*)
+            echo "$(m "$path contiene caratteri che .env non regge (\$ \` \" \\ #): monta il disco in un punto dal nome semplice." "$path holds characters .env cannot carry (\$ \` \" \\ #): mount the disk at a place with a plain name.")"
+            exit 1 ;;
+    esac
+    os=$(uname -s)
+    data=$(env_get TIDEBOX_DATA_DIR)
+    p_dev=$(df_dev "$path")
+    p_mp=$(df_mount "$path")
+    if [ -z "$p_dev" ] || [ -z "$p_mp" ]; then
+        echo "$(m "Non riesco a leggere il disco di $path (df)." "Cannot read the disk of $path (df).")"
+        exit 1
+    fi
+    # A backup on the disk of the files, or of the system, goes with it.
+    if [ -n "$data" ] && { [ "$p_dev" = "$(df_dev "$data")" ] || [ "$p_mp" = "$(df_mount "$data")" ]; }; then
+        echo "$(m "$path è sullo stesso disco dei file di Tidebox ($data): se quel disco si rompe, file e backup si perdono insieme. Scegli un altro disco." "$path is on the same disk as Tidebox's files ($data): if that disk breaks, the files and the backup are lost together. Choose another disk.")"
+        exit 1
+    fi
+    if [ "$p_dev" = "$(df_dev /)" ] || [ "$p_mp" = / ] || { [ "$os" = Darwin ] && [ "$p_mp" = /System/Volumes/Data ]; }; then
+        echo "$(m "$path è sul disco di sistema: un backup lì non protegge i file se quel disco si rompe. Se lì dovrebbe esserci il disco dei backup, non è montato: montalo e riprova." "$path is on the system disk: a backup there does not protect the files if that disk breaks. If the backup disk belongs there, it is not mounted: mount it and try again.")"
+        exit 1
+    fi
+    type=$(fs_type "$p_mp")
+    case "$type" in
+        vfat|msdos|fat|umsdos)
+            echo "$(m "$p_mp è in FAT32 ($type): non regge file oltre i 4 GB, né i permessi. Formattalo in ext4 (APFS su un Mac), o in exFAT se deve leggerlo anche un altro sistema." "$p_mp is FAT32 ($type): it cannot hold files over 4 GB, nor permissions. Format it as ext4 (APFS on a Mac), or exFAT if another system must read it too.")"
+            exit 1 ;;
+    esac
+
+    # tidebox-backup/ and its marker, for the containers' user.
+    dir="$path/tidebox-backup"
+    marker="$dir/.tidebox-backup-disk"
+    if [ ! -d "$dir" ] && ! mkdir "$dir" 2>/dev/null; then
+        need_sudo "$(m "Serve sudo per creare $dir: il tuo utente non può scrivere su $path." "sudo is needed to create $dir: your user cannot write to $path.")"
+        $SUDO mkdir "$dir" || exit 1
+    fi
+    if [ ! -f "$marker" ]; then
+        line="Tidebox backup disk, prepared $(date +%F)"
+        if ! (printf '%s\n' "$line" >"$marker") 2>/dev/null; then
+            need_sudo "$(m "Serve sudo per scrivere $marker." "sudo is needed to write $marker.")"
+            printf '%s\n' "$line" | $SUDO tee "$marker" >/dev/null || exit 1
+        fi
+    fi
+    # On a Mac Docker Desktop maps the owner. exFAT and NTFS have no owners
+    # of their own (the mount options decide), so chown would only fail.
+    if [ "$os" != Darwin ]; then
+        case "$type" in
+            exfat|ntfs|ntfs3|fuseblk|9p|drvfs) ;;
+            *)
+                if [ "$(ls -nd "$dir" "$marker" | awk '{ print $3 ":" $4 }' | sort -u)" != "$app_uid:$app_uid" ] &&
+                    ! chown "$app_uid:$app_uid" "$dir" "$marker" 2>/dev/null && [ -n "$SUDO" ]; then
+                    echo "$(m "Serve sudo per dare $dir all'utente di Tidebox nei container (uid $app_uid)." "sudo is needed to give $dir to Tidebox's user in the containers (uid $app_uid).")"
+                    $SUDO chown "$app_uid:$app_uid" "$dir" "$marker"
+                fi ;;
+        esac
+    fi
+    # The proof: a file written there by the containers' user.
+    image=$(env_get TIDEBOX_IMAGE)
+    if ! out=$($DOCKER run --rm --network none --user "$app_uid:$app_uid" --entrypoint sh \
+            --mount "type=bind,\"source=$dir\",target=/probe" "$image" \
+            -c 'f=/probe/.tidebox-write-test; : >"$f" && rm -f "$f"' 2>&1); then
+        echo "$(m "Tidebox (uid $app_uid nei container) non riesce a scrivere in $dir." "Tidebox (uid $app_uid in the containers) cannot write to $dir.")"
+        case "$type" in
+            exfat|ntfs|ntfs3|fuseblk)
+                echo "$(m "Su $type il proprietario dei file viene dal montaggio: montalo con uid=$app_uid,gid=$app_uid (per esempio in /etc/fstab), poi riprova." "On $type the owner of the files comes from the mount: mount it with uid=$app_uid,gid=$app_uid (for example in /etc/fstab), then try again.")" ;;
+        esac
+        printf '%s\n' "$out" | tail -n 3 | sed 's/^/    /'
+        exit 1
+    fi
+
+    old=$(env_get TIDEBOX_BACKUP_DISK)
+    env_set TIDEBOX_BACKUP_DISK "$path"
+    if ! compose up -d backup; then
+        echo "$(m "Il servizio backup non parte con $path: rimetto com'era." "The backup service does not start with $path: putting it back as it was.")"
+        env_set TIDEBOX_BACKUP_DISK "$old"
+        backup_dir_make backup-disk
+        compose up -d backup
+        exit 1
+    fi
+    a_ok "$(m "Disco dei backup: $path (cartella tidebox-backup)" "Backup disk: $path (folder tidebox-backup)")"
+    if [ "$p_mp" != "$path" ]; then
+        a_warn "$(m "$path è una cartella dentro il disco montato in $p_mp: senza il disco non c'è, e il servizio backup non parte. Meglio indicare $p_mp." "$path is a folder inside the disk mounted at $p_mp: without the disk it is not there, and the backup service does not start. Better to give $p_mp.")"
+    fi
+    case "$path" in
+        /media/*/*|/run/media/*)
+            a_warn "$(m 'Questa cartella la crea il desktop solo mentre il disco è montato: senza il disco il servizio backup non parte.' 'The desktop makes this folder only while the disk is mounted: without the disk the backup service does not start.')" ;;
+    esac
+    if [ "$os" = Darwin ]; then
+        echo "$(m 'Il Mac monta il disco in /Volumes/<nome>: non cambiargli nome, o Tidebox non lo vede finché non rilanci ./tidebox backup disk.' 'The Mac mounts the disk at /Volumes/<name>: keep its name, or Tidebox does not see it until ./tidebox backup disk runs again.')"
+    else
+        echo "$(m 'Monta il disco sempre nello stesso punto (una riga in /etc/fstab, o lo strumento dischi del sistema): se dopo un riavvio compare altrove, Tidebox non lo vede finché non rilanci ./tidebox backup disk.' 'Mount the disk always at the same place (an /etc/fstab line, or the system disk tool): if after a restart it shows up elsewhere, Tidebox does not see it until ./tidebox backup disk runs again.')"
+    fi
+    echo ""
+    echo "$(m 'Ora Tidebox aggiunge il disco come destinazione dei backup. Se è la prima destinazione, mostra la chiave di recupero: salvala lontano da questo server (un gestore di password, o su carta). Senza la chiave nessun backup si può aprire.' 'Tidebox now adds the disk as a backup destination. If it is the first destination, it shows the recovery key: keep it away from this server (a password manager, or on paper). Without the key no backup can be opened.')"
+    backup_run tidebox:backup-destination add disk
+}
+# ./tidebox backup disk --off
+backup_disk_off() {
+    backup_need
+    old=$(env_get TIDEBOX_BACKUP_DISK)
+    if [ -z "$old" ]; then
+        echo "$(m 'Nessun disco dei backup in uso.' 'No backup disk in use.')"
+        return 0
+    fi
+    backup_dir_make backup-disk || exit 1
+    env_set TIDEBOX_BACKUP_DISK ''
+    compose up -d backup || exit 1
+    a_ok "$(m "Tidebox non usa più il disco $old; i backup già fatti restano lì." "Tidebox no longer uses the disk $old; the backups already made stay there.")"
+    echo "$(m 'La destinazione «disco» segnala il disco come mancante finché non la togli: ./tidebox backup list, poi ./tidebox backup remove <id>.' 'The disk destination reports the disk as missing until you remove it: ./tidebox backup list, then ./tidebox backup remove <id>.')"
+}
+backup_cmd() {
+    sub=${1:-now}
+    if [ $# -gt 0 ]; then shift; fi
+    case "$sub" in
+        now) backup_now "$@" ;;
+        help|-h|--help) backup_usage 0 ;;
+        --*) backup_now "$sub" "$@" ;;
+        disk)
+            [ $# -le 1 ] || backup_usage 1
+            case "${1:-}" in
+                '') backup_disk_show ;;
+                --off) backup_disk_off ;;
+                -*) backup_usage 1 ;;
+                *) backup_disk_set "$1" ;;
+            esac ;;
+        check) backup_need; backup_run tidebox:backup-check "$@" ;;
+        list|add|remove|key|test|enable|disable|init) backup_need; backup_run tidebox:backup-destination "$sub" "$@" ;;
+        *) backup_usage 1 ;;
+    esac
+}
+
+import_usage() {
+    if [ "$lang" = it ]; then
+        cat <<'TXT'
+Porta file di questo server in Tidebox. Gli originali non vengono toccati.
+
+  Una cartella:
+    ./tidebox import /mnt/disco/Foto --into=/Foto
+  Gli archivi ZIP scaricati da un altro servizio, senza aprirli:
+    ./tidebox import ~/Downloads/takeout-*.zip --from=google
+    ./tidebox import ~/Downloads/*iCloud*.zip --from=icloud
+    ./tidebox import ~/Downloads/Documenti.zip
+  Gli archivi possono anche stare in una cartella:
+    ./tidebox import /mnt/disco/takeout --from=google
+
+  --dry-run          dice cosa c'è, senza importare niente
+  --into=/Cartella   dove metterli in Tidebox
+  --user=<e-mail>    di chi sono, se ci sono più account
+  --mode=move        solo per una cartella: toglie ogni originale dopo averlo copiato
+  --with-hidden      solo iCloud: anche le foto nascoste
+  --skip-archived    solo Google: senza le foto archiviate
+
+Se si interrompe, lo stesso comando riprende da dove era rimasto.
+Tutte le opzioni: https://github.com/tidebox/tidebox/blob/main/docs/import.md
+TXT
+    else
+        cat <<'TXT'
+Brings files of this server into Tidebox. The originals are not touched.
+
+  A folder:
+    ./tidebox import /mnt/disk/Photos --into=/Photos
+  The ZIP archives another service gave you, without unpacking them:
+    ./tidebox import ~/Downloads/takeout-*.zip --from=google
+    ./tidebox import ~/Downloads/*iCloud*.zip --from=icloud
+    ./tidebox import ~/Downloads/Documents.zip
+  The archives may be in a folder, too:
+    ./tidebox import /mnt/disk/takeout --from=google
+
+  --dry-run          says what is there and imports nothing
+  --into=/Folder     where to put it in Tidebox
+  --user=<e-mail>    whose files they are, when there are several accounts
+  --mode=move        a folder only: removes each original once it is copied
+  --with-hidden      iCloud only: the hidden photos as well
+  --skip-archived    Google only: without the photos of the archive
+
+Interrupted, the same command goes on where it was.
+Every option: https://github.com/tidebox/tidebox/blob/main/docs/import.md
+TXT
+    fi
+    exit "$1"
+}
+
+# Tidebox is never imported into itself: its database and its secrets would
+# become files, and a move would take them away. $1 the folder, $2 what
+# --exclude leaves out, one per line.
+import_apart() {
+    base=${1%/}
+    data=$(env_get TIDEBOX_DATA_DIR)
+    [ -z "$data" ] || data=$(cd "$data" 2>/dev/null && pwd -P)
+    out=
+    for own in "$(pwd -P)" "$data"; do
+        [ -n "$own" ] || continue
+        # The data are in the install folder, which is left out already.
+        [ -z "$out" ] || case "$own/" in "$out"/*) continue ;; esac
+        rel=
+        case "$own/" in
+            "$base/") ;;
+            "$base"/*)
+                rel=${own#"$base"/}
+                case "$2" in *"$nl$rel$nl"*|*"$nl${rel##*/}$nl"*) out=$own; continue ;; esac ;;
+            *)
+                [ "$own" = "$data" ] || continue
+                case "$base/" in "$own"/*) ;; *) continue ;; esac ;;
+        esac
+        if [ -n "$rel" ]; then
+            echo "$(m "In $1 c'è anche Tidebox stesso ($own). Lascialo fuori:" "$1 holds Tidebox itself ($own). Leave it out:") --exclude=$rel"
+        else
+            echo "$(m "$1 è una cartella di Tidebox stesso: non si può importare." "$1 is a folder of Tidebox itself: it cannot be imported.")"
+        fi
+        exit 1
+    done
+}
+
+# A folder of this server, or the archives of another service, into the
+# files. The app container does not see them, so they are mounted into a
+# one-off container at /import: read-only, unless --mode=move asks to remove
+# the sources. The options go to tidebox:import, or for archives to
+# tidebox:import-archives.
+import_cmd() {
+    [ $# -gt 0 ] || import_usage 1
+    case "$1" in help|-h|--help) import_usage 0 ;; esac
+    nl='
+'
+    command=tidebox:import
+    access=ro
+    folder=
+    names=$nl
+    excludes=$nl
+    folder_only=
+    archives_only=
+    value=
+    count=$#
+    # First the mounts are added after the arguments...
+    for arg in "$@"; do
+        if [ -n "$value" ]; then
+            case "$value" in
+                --mode) [ "$arg" != move ] || access=rw ;;
+                --exclude) excludes="$excludes$arg$nl" ;;
+            esac
+            value=
+            continue
+        fi
+        case "$arg" in
+            --mode|--mode=*|--on-conflict|--on-conflict=*|--exclude|--exclude=*|--checksum|--prune-empty-dirs) folder_only=${arg%%=*} ;;
+            --skip-archived|--skip-known-photos|--with-hidden|--restart) archives_only=$arg ;;
+        esac
+        case "$arg" in
+            --from=*) command=tidebox:import-archives; continue ;;
+            --from) command=tidebox:import-archives; value=$arg; continue ;;
+            --mode=move) access=rw; continue ;;
+            --exclude=*) excludes="$excludes${arg#*=}$nl"; continue ;;
+            --user|--into|--mode|--on-conflict|--exclude) value=$arg; continue ;;
+            -*) continue ;;
+            '')
+                # A variable that is not set must not become "this folder".
+                echo "$(m 'Uno dei percorsi è vuoto.' 'One of the paths is empty.')"
+                exit 1 ;;
+            *"$nl"*)
+                echo "$(m 'Un nome che va a capo non si può usare: rinomina' 'A name with a line break cannot be used: rename') $arg"
+                exit 1 ;;
+        esac
+        path=$arg
+        case "$path" in /*) ;; *) path="$start_dir/$path" ;; esac
+        if [ -d "$path" ]; then
+            path=$(cd "$path" && pwd -P) || exit 1
+        elif [ -f "$path" ]; then
+            path=$(cd "$(dirname "$path")" && pwd)/$(basename "$path") || exit 1
+        else
+            echo "$(m 'Qui non c’è niente' 'There is nothing here'): $arg"
+            exit 1
+        fi
+        case "$path" in *:*)
+            echo "$(m 'Docker non accetta i due punti nel percorso: rinomina o sposta' 'Docker does not take a colon in a path: rename or move') $path"
+            exit 1 ;;
+        esac
+        if [ -n "$folder" ] || { [ -d "$path" ] && [ "$names" != "$nl" ]; }; then
+            echo "$(m 'Una cartella alla volta, oppure uno o più archivi ZIP.' 'One folder at a time, or one or more ZIP archives.')"
+            exit 1
+        fi
+        if [ -d "$path" ]; then
+            folder=$path
+            continue
+        fi
+        command=tidebox:import-archives
+        name=$(basename "$path")
+        case "$names" in *"$nl$name$nl"*)
+            echo "$(m 'Due archivi hanno lo stesso nome' 'Two archives have the same name'): $name"
+            exit 1 ;;
+        esac
+        names="$names$name$nl"
+        set -- "$@" -v "$path:/import/$name:ro"
+    done
+    if [ -z "$folder" ] && [ "$names" = "$nl" ]; then import_usage 1; fi
+    if [ "$command" = tidebox:import ]; then
+        if [ -n "$archives_only" ]; then
+            echo "$archives_only $(m 'vale solo per gli archivi: aggiungi --from=google, --from=icloud o --from=zip.' 'is for archives only: add --from=google, --from=icloud or --from=zip.')"
+            exit 1
+        fi
+        import_apart "$folder" "$excludes"
+    elif [ -n "$folder_only" ]; then
+        echo "$folder_only $(m 'vale solo per una cartella: gli archivi non vengono mai modificati.' 'is for a folder only: archives are never changed.')"
+        exit 1
+    fi
+    [ -z "$folder" ] || set -- "$@" -v "$folder:/import:$access"
+    # ... then what to run in there...
+    set -- "$@" app php artisan "$command"
+    if [ -n "$folder" ]; then
+        set -- "$@" /import
+    else
+        while IFS= read -r name; do
+            [ -z "$name" ] || set -- "$@" "/import/$name"
+        done <<EOF
+$names
+EOF
+    fi
+    # ... and its options, which are among the arguments given.
+    value=
+    index=0
+    for arg in "$@"; do
+        index=$((index + 1))
+        [ "$index" -le "$count" ] || break
+        if [ -n "$value" ]; then
+            value=
+        else
+            case "$arg" in
+                --from|--user|--into|--mode|--on-conflict|--exclude) value=$arg ;;
+                -*) ;;
+                *) continue ;;
+            esac
+        fi
+        set -- "$@" "$arg"
+    done
+    shift "$count"
+    $DOCKER compose run --rm --no-deps "$@"
+}
+
+# ./tidebox restore (docs/backups.md, "Restoring a whole server"): the
+# files and the database of a backup Tidebox made come back into this
+# Tidebox, while it has no accounts (a new computer, or a new data disk).
+# The installer runs it with "restore". The questions about the backup
+# (address, recovery key, which backup) come from tidebox:restore in a
+# one-off container of the backup service; then APP_KEY goes back into
+# .env, the schema is brought up to date, the files are checked and
+# Tidebox starts.
+restore_usage() {
+    echo "usage: ./tidebox restore [disk [<folder>] | sftp [user@host:/folder] [--port=22] | s3 [<endpoint>/<bucket>]]"
+    exit "$1"
+}
+# restore_disk [FOLDER]: the disk that holds tidebox-backup/, given to the
+# backup service as TIDEBOX_BACKUP_DISK (the nightly backups go on there).
+restore_disk() {
+    path=$1
+    if [ -z "$path" ]; then
+        # A disk mounted now that holds Tidebox's backups, or the one in .env.
+        tab=$(printf '\t')
+        found=$(env_get TIDEBOX_BACKUP_DISK)
+        [ -n "$found" ] && [ -f "$found/tidebox-backup/.tidebox-backup-disk" ] || found=$(disk_rows | while IFS=$tab read -r dev size free mp; do
+            if [ -f "$mp/tidebox-backup/.tidebox-backup-disk" ]; then printf '%s\n' "$mp"; break; fi
+        done)
+        echo "$(m 'Il disco con i backup: in che cartella è montato? (quella che contiene tidebox-backup)' 'The disk with the backups: in which folder is it mounted? (the one that holds tidebox-backup)')"
+        if [ -n "$found" ]; then printf '› [%s] ' "$found"; else printf '› '; fi
+        IFS= read -r path </dev/tty || return 1
+        path=${path:-$found}
+        if [ -z "$path" ]; then
+            echo "$(m 'Collega il disco, montalo (per esempio in /mnt/backup) e rilancia ./tidebox restore.' 'Plug the disk in, mount it (for example at /mnt/backup) and run ./tidebox restore again.')"
+            return 1
+        fi
+    fi
+    case "$path" in /*) ;; *) path="$start_dir/$path" ;; esac
+    if [ ! -d "$path" ]; then
+        echo "$(m "$path non esiste o non è una cartella." "$path does not exist or is not a folder.")"
+        return 1
+    fi
+    path=$(cd "$path" && pwd -P) || return 1
+    # The tidebox-backup folder itself given: its parent is the disk.
+    if [ "${path##*/}" = tidebox-backup ] && [ -f "$path/.tidebox-backup-disk" ]; then path=${path%/*}; fi
+    if [ ! -f "$path/tidebox-backup/.tidebox-backup-disk" ]; then
+        echo "$(m "In $path non ci sono i backup di Tidebox (manca tidebox-backup/.tidebox-backup-disk). È il disco giusto, ed è montato?" "$path holds no Tidebox backups (no tidebox-backup/.tidebox-backup-disk). Is it the right disk, and is it mounted?")"
+        return 1
+    fi
+    case "$path" in
+        *[\$\`\"\\#]*)
+            echo "$(m "$path contiene caratteri che .env non regge (\$ \` \" \\ #): monta il disco in un punto dal nome semplice." "$path holds characters .env cannot carry (\$ \` \" \\ #): mount the disk at a place with a plain name.")"
+            return 1 ;;
+    esac
+    env_set TIDEBOX_BACKUP_DISK "$path"
+    a_ok "$(m "Disco dei backup: $path" "Backup disk: $path")"
+}
+# restore_env: the lines .env needs from a restore whose database is
+# loaded (APP_KEY...), until --done; nothing when there is none.
+restore_env() {
+    # In app, not backup: that one does not start while its disk is missing.
+    compose run --rm --no-deps -T app php artisan tidebox:restore --print-env 2>/dev/null | tr -d '\r' | grep -E '^(APP_KEY|APP_PREVIOUS_KEYS|OLD_URL|BACKUPS_PAUSED)='
+}
+# Whether another Tidebox (another Compose project) runs on this computer.
+restore_beside() {
+    mine=$(env_get COMPOSE_PROJECT_NAME)
+    # The image's own label: its name is gone from docker ps once the tag moved.
+    $DOCKER ps --filter label=org.opencontainers.image.title=tidebox \
+        --format '{{.Label "com.docker.compose.project"}}' 2>/dev/null \
+        | grep -v -x -F -e "${mine:-tidebox}" | grep -q .
+}
+# What to know about the backups of the restored server ($paused).
+restore_backups_note() {
+    if [ -n "$paused" ]; then
+        a_warn "$(m "Qui i backup sono spenti, per non mescolarsi a quelli dell'altro Tidebox di questo computer. Se poi tieni solo questo, riaccendili in Impostazioni › Backup" "Here the backups are off, so they do not mix with those of the other Tidebox on this computer. If you then keep only this one, switch them on again in Settings › Backups")"
+    else
+        a_warn "$(m "Tieni spento il vecchio server: farebbe i backup negli stessi posti di questo" "Keep the old server off: it would back up to the same places as this one")"
+    fi
+}
+# restore_apply LINES: .env takes the restored server's keys, the schema
+# comes up to date, the files are checked, Tidebox starts. Every step can be
+# done again: until the last one the next ./tidebox restore starts from here.
+restore_apply() {
+    key=$(printf '%s\n' "$1" | sed -n 's/^APP_KEY=//p')
+    prev=$(printf '%s\n' "$1" | sed -n 's/^APP_PREVIOUS_KEYS=//p')
+    old_url=$(printf '%s\n' "$1" | sed -n 's/^OLD_URL=//p')
+    if [ -z "$key" ]; then
+        echo "$(m 'Il backup non dice qual era la chiave APP_KEY: non posso finire.' 'The backup does not say what APP_KEY was: cannot finish.')"
+        exit 1
+    fi
+    # The key that encrypted what the database holds (two-step sign-in,
+    # the keys of the backup destinations).
+    env_set APP_KEY "$key"
+    if [ -n "$prev" ] || grep -q '^APP_PREVIOUS_KEYS=' .env; then env_set APP_PREVIOUS_KEYS "$prev"; fi
+    a_ok "$(m 'APP_KEY del server di prima rimessa in .env' 'APP_KEY of the old server put back into .env')"
+    compose run --rm --no-deps app php artisan migrate --force || exit 1
+    # The phone apps start their sync again from scratch.
+    compose run --rm --no-deps app php artisan tidebox:file-changes --reset >/dev/null || exit 1
+    # Next to the server the backups come from, two would write into them.
+    paused=$(printf '%s\n' "$1" | sed -n 's/^BACKUPS_PAUSED=//p')
+    if [ -z "$paused" ] && restore_beside; then
+        compose run --rm --no-deps app php artisan tidebox:restore --pause-backups >/dev/null || exit 1
+        paused=1
+    fi
+    echo "$(m 'Controllo che ogni file ci sia…' 'Checking that every file is there…')"
+    if compose run --rm --no-deps app php artisan tidebox:fsck; then
+        a_ok "$(m 'Ci sono tutti i file.' 'Every file is there.')"
+    else
+        a_warn "$(m 'Il controllo ha trovato dei problemi: sono qui sopra. Tidebox parte lo stesso.' 'The check found problems: they are above. Tidebox starts anyway.')"
+    fi
+    a_heal
+    if ! compose up -d >/dev/null 2>&1; then
+        restore_backups_note
+        echo "$(m 'Tidebox non parte: ./tidebox status e ./tidebox logs dicono perché. Quando è risolto, rilancia ./tidebox restore: finisce da qui.' 'Tidebox does not start: ./tidebox status and ./tidebox logs say why. Once fixed, run ./tidebox restore again: it finishes from here.')"
+        exit 1
+    fi
+    compose run --rm --no-deps app php artisan tidebox:restore --done >/dev/null 2>&1 || :
+    # Thumbnails are not in the backup: made again in the background.
+    compose run -d --rm --no-deps app php artisan tidebox:thumbs >/dev/null 2>&1 || :
+    a_ok "$(m 'Le miniature delle foto si rifanno in background (per tante foto ci vogliono ore).' 'Photo thumbnails are made again in the background (hours for many photos).')"
+    url=$(env_get APP_URL)
+    if [ -n "$old_url" ] && [ "$old_url" != "$url" ]; then
+        a_warn "$(m "Prima l'indirizzo era $old_url, ora è $url: i telefoni e i programmi collegati vanno ricollegati. Per cambiarlo: ./tidebox address" "The address was $old_url, now it is $url: phones and programs that were connected must connect again. To change it: ./tidebox address")"
+    fi
+    restore_backups_note
+    if [ -z "${TIDEBOX_FROM_INSTALLER:-}" ]; then
+        # The installer that began it had stopped half way: it is done now.
+        : >.installed
+        echo ""
+        a_ok "$(m "Tidebox è tornato: $url" "Tidebox is back: $url")"
+        echo "$(m 'Accedi con il tuo account di prima.' 'Sign in with your old account.')"
+    fi
+}
+restore_cmd() {
+    backup_need
+    if ! (exec </dev/tty) 2>/dev/null; then
+        echo "$(m 'Il ripristino fa delle domande: lancialo da un terminale.' 'The restore asks questions: run it from a terminal.')"
+        exit 1
+    fi
+    kind=${1:-}
+    case "$kind" in ''|disk|sftp|s3) ;; help|-h|--help) restore_usage 0 ;; *) restore_usage 1 ;; esac
+    if [ $# -gt 0 ]; then shift; fi
+    [ "$kind" != disk ] || [ $# -le 1 ] || restore_usage 1
+    if ! compose up -d --wait --wait-timeout 120 postgres >/dev/null 2>&1; then
+        echo "$(m 'Il database non parte: ./tidebox logs postgres dice perché.' 'The database does not start: ./tidebox logs postgres says why.')"
+        exit 1
+    fi
+    # A restore that stopped after loading the database: finish it.
+    pending=$(restore_env)
+    # ... unless somebody finished it with ./tidebox start: this is a server
+    # in use now, like any other.
+    if [ -n "$pending" ] && [ "$(printf '%s\n' "$pending" | sed -n 's/^APP_KEY=//p')" = "$(env_get APP_KEY)" ] \
+        && compose ps --status running --services 2>/dev/null | grep -q -x app; then
+        compose run --rm --no-deps -T app php artisan tidebox:restore --done >/dev/null 2>&1 </dev/null || exit 1
+        pending=
+    fi
+    # A Tidebox with accounts is refused before anything stops.
+    if [ -z "$pending" ] && ! said=$(compose run --rm --no-deps -T app php artisan tidebox:restore --check --lang="$lang" 2>&1 </dev/null); then
+        printf '%s\n' "$said" | tr -d '\r' | grep -v 'Container ' | grep -v '^[[:space:]]*$'
+        exit 1
+    fi
+    # Nothing else writes while the restore runs.
+    # shellcheck disable=SC2046 # one word per service
+    compose stop $(compose config --services 2>/dev/null | grep -v -x postgres) >/dev/null 2>&1
+    if [ -n "$pending" ]; then
+        echo "$(m "Il ripristino di prima aveva già caricato il database: lo finisco." "The last restore had already loaded the database: finishing it.")"
+        restore_apply "$pending"
+        return
+    fi
+    if [ -z "$kind" ]; then
+        echo "$(m 'Dove sono i backup?' 'Where are the backups?')"
+        echo "  1  $(m 'su un disco collegato a questo computer' 'on a disk plugged into this computer')"
+        echo "  2  $(m 'su un altro server (SFTP)' 'on another server (SFTP)')"
+        echo "  3  $(m 'su uno storage S3' 'on S3 storage')"
+        while :; do
+            printf '› [1] '
+            IFS= read -r answer </dev/tty || exit 1
+            case "${answer:-1}" in
+                1|disk) kind=disk; break ;;
+                2|sftp) kind=sftp; break ;;
+                3|s3) kind=s3; break ;;
+            esac
+        done
+    fi
+    if [ "$kind" = disk ]; then
+        restore_disk "${1:-}" || exit 1
+        set --
+    fi
+    if ! compose run --rm --no-deps backup php artisan tidebox:restore "$kind" "$@" --lang="$lang" </dev/tty; then
+        echo "$(m 'Ripristino non finito. Quando è risolto, rilancia ./tidebox restore: i file già riportati restano.' 'The restore did not finish. Once fixed, run ./tidebox restore again: the files already back stay.')"
+        exit 1
+    fi
+    restore_apply "$(restore_env)"
+}
 port=$(env_get TIDEBOX_HTTP_PORT)
 url=$(env_get APP_URL)
 case "${1:-}" in
-    start)  $DOCKER compose up -d ;;
+    start)  backup_disk_warn; a_heal; $DOCKER compose up -d ;;
     stop)   $DOCKER compose stop ;;
     status) $DOCKER compose ps ;;
     logs)   shift; $DOCKER compose logs -f --tail=100 "$@" ;;
@@ -1474,34 +2335,26 @@ case "${1:-}" in
         elif [ -n "${2:-}" ]; then
             echo "$(m "L'immagine $image non ha il numero di una versione: la riscarico e basta." "The image $image carries no version number: it is only pulled again.")"
         fi
+        # What came after this install was made (the backup service). A
+        # file edited by hand stays as it is, and the update goes on.
+        backup_upgrade || :
+        backup_disk_warn
         $DOCKER compose pull --quiet 2>/dev/null || true
         $DOCKER compose up -d --wait postgres &&
         $DOCKER compose run --rm --no-deps app php artisan tidebox:backup &&
         $DOCKER compose run --rm --no-deps app php artisan migrate --force &&
         $DOCKER compose up -d ;;
     backup)
-        $DOCKER compose run --rm --no-deps app php artisan tidebox:backup ;;
+        # Backups of files and database (backup_cmd); alone or "now": one
+        # now, to every enabled destination.
+        shift
+        backup_cmd "$@" ;;
+    restore)
+        shift
+        restore_cmd "$@" ;;
     import)
-        # A folder of this server into the files: mounted into a one-off
-        # container at /import, read-only unless --mode=move asks to
-        # remove the sources. Every other option goes to tidebox:import.
         shift
-        src=${1:-}
-        if [ -z "$src" ] || [ ! -d "$src" ]; then
-            echo "usage: ./tidebox import /folder/on/this/server [--into=/Folder] [--dry-run] [--mode=move] ..."
-            exit 1
-        fi
-        shift
-        src=$(cd "$src" && pwd) || exit 1
-        access=ro
-        prev=
-        for a in "$@"; do
-            case "$prev:$a" in
-                *:--mode=move|--mode:move) access=rw ;;
-            esac
-            prev=$a
-        done
-        $DOCKER compose run --rm --no-deps -v "$src:/import:$access" app php artisan tidebox:import /import "$@" ;;
+        import_cmd "$@" ;;
     ml)
         # The optional ML service (search by content, text in pictures):
         # "on" downloads the model (sha256 checked; files already there are
@@ -1569,9 +2422,10 @@ case "${1:-}" in
             *) address_usage ;;
         esac ;;
     help|-h|--help)
-        echo "usage: ./tidebox start | stop | status | logs [service] | update | backup | import <folder> [options] | ml on|off | address [local | domain <name> | tailscale] | link" ;;
+        echo "usage: ./tidebox start | stop | status | logs [service] | update | backup [now | disk | list | add | remove | test | key | check] | restore | import <folder or ZIPs> [options] | ml on|off | address [local | domain <name> | tailscale] | link"
+        echo "       ./tidebox backup help | import help" ;;
     *)
-        echo "usage: ./tidebox start | stop | status | logs [service] | update | backup | import <folder> [options] | ml on|off | address [local | domain <name> | tailscale] | link"
+        echo "usage: ./tidebox start | stop | status | logs [service] | update | backup [now | disk | list | add | remove | test | key | check] | restore | import <folder or ZIPs> [options] | ml on|off | address [local | domain <name> | tailscale] | link"
         exit 1 ;;
 esac
 HELPER
@@ -1586,6 +2440,8 @@ write_files() {
     mkdir -p "$DATA/storage" "$DATA/postgres" "$DATA/ml-models" 2>/dev/null \
         || $SUDO mkdir -p "$DATA/storage" "$DATA/postgres" "$DATA/ml-models" \
         || fail "$(m "Non posso scrivere in $DATA." "Cannot write to $DATA.")"
+    # Mounted by the backup service while no backup disk is chosen.
+    backup_dir_make "$DIR/backup-disk" || fail "$(m "Non posso creare $DIR/backup-disk." "Cannot create $DIR/backup-disk.")"
     done_
 
     step "$(m 'Scrivo la configurazione' 'Writing the configuration')"
@@ -1716,8 +2572,12 @@ TIDEBOX_REQUIRE_STORE_SENTINEL=false
 # No quota: the disk is the limit (writes stop 2 GB before it is full).
 TIDEBOX_STORAGE_QUOTA=0
 TIDEBOX_BACKUP_PATH=/var/www/html/storage/backups
-# The scheduler dumps the database every night at 01:30 UTC; keep a week.
+# The scheduler dumps the database every night at 01:30, in the
+# time zone chosen at the first run; keep a week.
 TIDEBOX_BACKUP_KEEP=7
+# The backup disk of this computer, chosen with ./tidebox backup disk: the
+# folder where it is mounted. Empty: none (./backup-disk, never written).
+TIDEBOX_BACKUP_DISK=
 
 # Optional ML service (docs/ml.md). Empty URL: off.
 TIDEBOX_ML_URL=$ml_url
@@ -1736,11 +2596,13 @@ write_compose() {
 #   app        the web app (nginx + php-fpm), port TIDEBOX_HTTP_PORT
 #   worker     background jobs: thumbnails, previews, large copies
 #   scheduler  periodic tasks: trash, change log, media scan, backups
+#   backup     backups of files and database, to a disk or another server
 #   postgres   the database
 #   ml         optional (COMPOSE_PROFILES=ml): search photos by content
 #   proxy      optional (COMPOSE_PROFILES=https): HTTPS for your own domain
 # Data: ${TIDEBOX_DATA_DIR}/storage (files), ${TIDEBOX_DATA_DIR}/postgres,
-# ${TIDEBOX_DATA_DIR}/ml-models, ${TIDEBOX_DATA_DIR}/caddy (certificates).
+# ${TIDEBOX_DATA_DIR}/ml-models, ${TIDEBOX_DATA_DIR}/caddy (certificates);
+# the backup disk: TIDEBOX_BACKUP_DISK (./tidebox backup disk).
 
 x-app: &app
   image: ${TIDEBOX_IMAGE}
@@ -1798,6 +2660,9 @@ services:
       resources:
         limits:
           memory: 256M
+YAML
+    backup_service "$DIR/backup-disk" >>"$DIR/docker-compose.yml"
+    cat >>"$DIR/docker-compose.yml" <<'YAML'
 
   postgres:
     image: postgres:16-alpine
@@ -1934,7 +2799,13 @@ start_stack() {
     # The app writes its files as uid $APP_UID: give it the files folder.
     run "$(m 'Preparo la cartella dei file' 'Preparing the files folder')" \
         $DOCKER run --rm --user 0 --entrypoint chown -v "$DATA/storage:/s" "$IMAGE" -R "$APP_UID:$APP_UID" /s
+    a_heal
     run "$(m 'Avvio il database' 'Starting the database')" compose up -d --wait --wait-timeout 120 postgres
+    if [ "$RESTORE" = 1 ]; then
+        restore_stack
+        access_after_start "$ACCESS" "$(url_host "$URL")" "$URL" "$PORT"
+        return
+    fi
     run "$(m 'Preparo il database' 'Preparing the database')" compose run --rm --no-deps app php artisan migrate --force
     # A first dump at once: the daily one starts tomorrow, and a new
     # instance should not open on a "backup overdue" warning.
@@ -1948,7 +2819,30 @@ start_stack() {
     access_after_start "$ACCESS" "$(url_host "$URL")" "$URL" "$PORT"
 }
 
+# The restore: ./tidebox restore asks the rest, puts everything back and
+# starts Tidebox. A run stopped half way resumes from here.
+restore_stack() {
+    section "$(m 'Ripristino' 'Restore')"
+    (cd "$DIR" && TIDEBOX_LANG=$LANG_UI TIDEBOX_FROM_INSTALLER=1 ./tidebox restore) \
+        || fail "$(m 'Il ripristino non è finito.' 'The restore did not finish.')" \
+                "$(m "Quando è risolto, rilancia lo stesso comando, o: cd $DIR && ./tidebox restore" "Once fixed, run the same command again, or: cd $DIR && ./tidebox restore")"
+}
+
 finish() {
+    if [ "$RESTORE" = 1 ]; then
+        section "${OK}$(m 'Tidebox è tornato' 'Tidebox is back')${R}"
+        say "  $(m 'Apri Tidebox e accedi con il tuo account di prima:' 'Open Tidebox and sign in with your old account:')"
+        say ""
+        box "$URL"
+        if [ "$ACCESS" = tailscale ]; then
+            info "$(m 'Si apre dai dispositivi collegati al tuo Tailscale.' 'It opens from the devices on your Tailscale.')"
+        fi
+        say ""
+        row "$(m 'I tuoi file' 'Your files')" "$DATA/storage"
+        row "$(m 'Per gestirlo' 'To manage it')" "cd $DIR && ./tidebox status | logs | update | backup | import | address | stop | start"
+        say ""
+        return
+    fi
     section "${OK}$(m 'Tidebox è pronto' 'Tidebox is ready')${R}"
     say "  $(m 'Apri questo link per creare il tuo account:' 'Open this link to create your account:')"
     say ""
@@ -1967,12 +2861,22 @@ finish() {
     say ""
 }
 
+RESTORE=0
 main() {
+    case "${1:-}" in
+        restore) RESTORE=1 ;;
+        '') ;;
+        *) printf 'usage: install.sh [restore]\n' >&2; exit 1 ;;
+    esac
+    [ "${TIDEBOX_RESTORE:-0}" = 1 ] && RESTORE=1
     eval "$(address_lib)"
     detect_terminal
     guess_language
     logo "$(m 'i tuoi file, sul tuo server' 'your files, on your server')"
     setup_language
+    if [ "$RESTORE" = 1 ] && [ "$INTERACTIVE" != 1 ]; then
+        fail "$(m 'Il ripristino chiede la chiave di recupero: lancialo da un terminale, senza TIDEBOX_YES.' 'The restore asks for the recovery key: run it from a terminal, without TIDEBOX_YES.')"
+    fi
     section "$(m 'Il tuo server' 'Your server')"
     check_system
     check_docker

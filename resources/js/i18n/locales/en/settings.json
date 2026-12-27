@@ -27,7 +27,7 @@
         "securityHint": "Password and sign-in",
         "connectionsHint": "Phones and WebDAV",
         "storageUsed": "{used} used",
-        "backupsHint": "Database copies",
+        "backupsHint": "Copies and recovery",
         "aboutHint": "Version and credits"
     },
     "accountSection": "Account",

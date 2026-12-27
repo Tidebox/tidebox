@@ -12,8 +12,9 @@ use Symfony\Component\Console\Formatter\OutputFormatter;
  * App\Services\AppReleases and "App updates" in docs/mobile-api.md).
  *
  * Run by scripts/release.sh of the app repository after a release build.
- * Refuses an APK of another package, one whose versionCode is not greater
- * than the latest release, and one signed with another certificate.
+ * Refuses an APK of another package than tidebox.app_releases.android_package,
+ * one whose versionCode is not greater than the latest release of that
+ * package, and one signed with another certificate.
  */
 class PublishAppRelease extends Command
 {

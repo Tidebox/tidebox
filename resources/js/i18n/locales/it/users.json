@@ -51,7 +51,7 @@
     "invite": {
         "button": "Invita persona",
         "title": "Invita persona",
-        "description": "Tidebox crea un link che crea l'account. Copialo e invialo tu: questo server non invia e-mail.",
+        "description": "Tidebox crea un link che crea l'account. Copialo e invialo tu.",
         "email": "E-mail (facoltativa)",
         "emailHint": "Se la inserisci, la persona non potrà cambiarla.",
         "name": "Nome (facoltativo)",
@@ -60,7 +60,8 @@
         "submitting": "Creazione…",
         "noEmail": "Nessuna e-mail indicata",
         "validUntil": "Valido fino al {date}",
-        "expiredOn": "Scaduto il {date}"
+        "expiredOn": "Scaduto il {date}",
+        "descriptionMail": "Tidebox crea un link che crea l'account. Se scrivi l'indirizzo può mandarlo per e-mail, altrimenti lo copi e lo invii tu."
     },
     "quota": {
         "label": "Limite di spazio",
@@ -77,15 +78,18 @@
     "link": {
         "inviteTitle": "Link di invito pronto",
         "resetTitle": "Link per reimpostare la password pronto",
-        "inviteText": "Invia questo link a {who}. Funziona una volta sola, fino al {date}.",
-        "resetText": "Invia questo link a {who}. Funziona una volta sola, fino al {date}. Usandolo, {who} viene disconnesso da tutti i browser; telefoni associati e app WebDAV restano collegati.",
+        "inviteText": "Funziona una volta sola, fino al {date}.",
+        "resetText": "Funziona una volta sola, fino al {date}. Usandolo, {who} viene disconnesso da tutti i browser; telefoni associati e app WebDAV restano collegati.",
         "someone": "la persona che inviti",
         "once": "È l'unica volta in cui il link viene mostrato.",
         "copy": "Copia link",
         "copied": "Copiato",
         "copyFailed": "Non è stato possibile copiare il link: selezionalo e copialo a mano.",
         "done": "Fatto",
-        "resetTextSignedOut": "Invia questo link a {who}. Funziona una volta sola, fino al {date}. Usandolo, {who} viene disconnesso da tutti i browser. Telefoni associati e app WebDAV sono già stati disconnessi: vanno ricollegati dopo aver impostato la nuova password."
+        "resetTextSignedOut": "Funziona una volta sola, fino al {date}. Usandolo, {who} viene disconnesso da tutti i browser. Telefoni associati e app WebDAV sono già stati disconnessi: vanno ricollegati dopo aver impostato la nuova password.",
+        "mailSent": "Link inviato a {address}. Puoi anche copiarlo qui sotto.",
+        "mailFailed": "L'e-mail a {address} non è partita: copia il link e invialo tu. Il motivo è in Impostazioni, E-mail e avvisi.",
+        "sendIt": "Invia questo link a {who}."
     },
     "confirm": {
         "disableTitle": "Disattivare {name}?",
@@ -126,6 +130,12 @@
         "description": "Per {email}. Tutti i browser collegati a questo account vengono disconnessi.",
         "submit": "Salva password",
         "invalidTitle": "Questo link non funziona",
-        "invalidText": "Potrebbe essere scaduto o già usato. Chiedi un nuovo link all'amministratore di questo server."
+        "invalidText": "Potrebbe essere scaduto o già usato. Chiedi un nuovo link all'amministratore di questo server.",
+        "invalidAskAgain": "Potrebbe essere scaduto o già usato: ogni link funziona una volta sola, e uno nuovo annulla il precedente.",
+        "askAgain": "Chiedi un nuovo link"
+    },
+    "send": {
+        "label": "Invia il link per e-mail",
+        "to": "A {address}"
     }
 }

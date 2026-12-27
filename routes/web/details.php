@@ -13,6 +13,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->whereUuid('file')
         ->name('files.details');
 
+    Route::get('/files/{file}/description', [FileDetailsController::class, 'description'])
+        ->whereUuid('file')
+        ->name('files.description');
+
     // A read with a body: a selection can hold thousands of ids.
     Route::post('/files/details/summary', [FileDetailsController::class, 'summary'])
         ->name('files.details.summary');

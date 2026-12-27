@@ -125,7 +125,7 @@ class AppPasswordsController extends Controller
      */
     public static function androidApp(AppReleases $releases): ?array
     {
-        $manifest = $releases->latest();
+        $manifest = $releases->latestToInstall();
 
         if ($manifest === null) {
             return null;
@@ -149,7 +149,7 @@ class AppPasswordsController extends Controller
      */
     public function downloadAndroid(Request $request, AppReleases $releases): SymfonyResponse
     {
-        $manifest = $releases->latest();
+        $manifest = $releases->latestToInstall();
 
         abort_if($manifest === null, 404);
 

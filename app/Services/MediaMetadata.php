@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\File;
+use App\Models\MediaFacts;
 use App\Support\FileKind;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -16,8 +17,10 @@ use Throwable;
  * Invariant kept by App\Listeners\SetTakenAt and tidebox:media-scan:
  * files.taken_at is set exactly for gallery media (type 'file', mime type
  * image/* or video/*). Its value is the date written in the content's
- * metadata when it can be read, else the content's modification time, else
- * the row's creation time (or now).
+ * metadata when it can be read, else the one another service gave with the
+ * file (media_facts, written by an import), else the content's modification
+ * time, else the row's creation time (or now). A service's date more than a
+ * day away from the content's wins: somebody corrected it there.
  *
  * Images are read with ext-exif (JPEG and TIFF-based formats, raw camera
  * files included); other image formats (PNG, WebP, HEIC on this PHP) have
@@ -105,7 +108,29 @@ class MediaMetadata
             return null;
         }
 
-        return $this->takenAtOfFile($file) ?? $this->fallbackDate($file);
+        return $this->knownDate($file, $file->exists ? MediaFacts::of($file) : null) ?? $this->fallbackDate($file);
+    }
+
+    /** The date of a stored file by its content and by what came with it, or null. */
+    public function knownDate(File $file, ?MediaFacts $facts): ?CarbonImmutable
+    {
+        return self::preferred($this->takenAtOfFile($file), $facts?->taken_at, $facts?->isAbout($file->disk_path) ?? true);
+    }
+
+    /**
+     * Which of two dates a photo has: the one in its content, unless there
+     * is none or the service it came from has one more than a day away. (Up
+     * to a day may be the time zone, which most cameras do not write.) Of
+     * other content than the one it came with ($same false) the service
+     * only fills the gap.
+     */
+    public static function preferred(?CarbonInterface $inside, ?CarbonInterface $given, bool $same = true): ?CarbonImmutable
+    {
+        $date = $inside === null || ($same && $given !== null && abs($given->getTimestamp() - $inside->getTimestamp()) > 86400)
+            ? $given ?? $inside
+            : $inside;
+
+        return $date === null ? null : CarbonImmutable::instance($date)->utc();
     }
 
     /**

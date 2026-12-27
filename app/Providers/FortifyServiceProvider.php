@@ -3,15 +3,11 @@
 namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
-use App\Actions\Fortify\ResetUserPassword;
 use App\Http\Controllers\Auth\SetupController;
 use App\Http\Middleware\EnforceClosedFeatures;
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
-use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
-use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -19,7 +15,6 @@ use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
-use Laravel\Fortify\Features;
 use Laravel\Fortify\Fortify;
 use Laravel\Passkeys\Passkeys;
 
@@ -41,39 +36,6 @@ class FortifyServiceProvider extends ServiceProvider
         $this->configureActions();
         $this->configureViews();
         $this->configureRateLimiting();
-        $this->configureMails();
-    }
-
-    /**
-     * The account e-mails in the reader's language: the framework writes
-     * them with English JSON sentences, these use lang/<locale>/notifications.php.
-     * They are sent during the request that asks for them, so the locale is
-     * the one of that request (cookie or browser language).
-     */
-    private function configureMails(): void
-    {
-        ResetPassword::toMailUsing(function (object $notifiable, string $token): MailMessage {
-            $url = url(route('password.reset', [
-                'token' => $token,
-                'email' => $notifiable->getEmailForPasswordReset(),
-            ], false));
-            $broker = config('auth.defaults.passwords');
-
-            return (new MailMessage)
-                ->subject(__('notifications.reset_password.subject'))
-                ->line(__('notifications.reset_password.intro'))
-                ->action(__('notifications.reset_password.action'), $url)
-                ->line(__('notifications.reset_password.expires', [
-                    'count' => config("auth.passwords.{$broker}.expire"),
-                ]))
-                ->line(__('notifications.reset_password.ignore'));
-        });
-
-        VerifyEmail::toMailUsing(fn (object $notifiable, string $url): MailMessage => (new MailMessage)
-            ->subject(__('notifications.verify_email.subject'))
-            ->line(__('notifications.verify_email.intro'))
-            ->action(__('notifications.verify_email.action'), $url)
-            ->line(__('notifications.verify_email.ignore')));
     }
 
     /**
@@ -81,7 +43,6 @@ class FortifyServiceProvider extends ServiceProvider
      */
     private function configureActions(): void
     {
-        Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
         Fortify::createUsersUsing(CreateNewUser::class);
 
         // Fortify's own credential check, plus one rule: an account an
@@ -123,22 +84,11 @@ class FortifyServiceProvider extends ServiceProvider
         Fortify::loginView(fn (Request $request) => SetupController::pending()
             ? redirect()->route('setup')
             : Inertia::render('auth/Login', [
-                'canResetPassword' => Features::enabled(Features::resetPasswords())
-                    && EnforceClosedFeatures::passwordResetOpen(),
+                'canResetPassword' => EnforceClosedFeatures::passwordResetOpen(),
                 'status' => $request->session()->get('status'),
                 // A warning, e.g. "this account is disabled" (RefuseDisabledAccount).
                 'notice' => $request->session()->get('notice'),
             ]));
-
-        Fortify::resetPasswordView(fn (Request $request) => Inertia::render('auth/ResetPassword', [
-            'email' => $request->email,
-            'token' => $request->route('token'),
-            'passwordRules' => Password::defaults()->toPasswordRulesString(),
-        ]));
-
-        Fortify::requestPasswordResetLinkView(fn (Request $request) => Inertia::render('auth/ForgotPassword', [
-            'status' => $request->session()->get('status'),
-        ]));
 
         Fortify::verifyEmailView(fn (Request $request) => Inertia::render('auth/VerifyEmail', [
             'status' => $request->session()->get('status'),

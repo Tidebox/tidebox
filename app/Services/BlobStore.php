@@ -907,7 +907,7 @@ class BlobStore
     }
 
     /**
-     * Windows only (local development, docs: CLAUDE.md "Option B"): its
+     * Windows only (local development): its
      * fsync (_commit) refuses a handle opened for reading, which Linux
      * accepts. The file is reopened for writing, without changing a byte,
      * just to flush it. Never used on Linux.

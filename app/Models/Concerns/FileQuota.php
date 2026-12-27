@@ -20,6 +20,9 @@ trait FileQuota
     /** Cache key of the usage of every account together. */
     public const TOTAL_USAGE_KEY = 'cloudspace:used:all';
 
+    /** @var array<int, true>|null accounts to flush at the end of flushUsageOnce() */
+    private static ?array $usageToFlush = null;
+
     /**
      * Total bytes a user has stored, including retained version history
      * (previous versions occupy real disk space even though only the
@@ -128,6 +131,12 @@ trait FileQuota
      */
     public static function flushUsage(int $userId): void
     {
+        if (static::$usageToFlush !== null) {
+            static::$usageToFlush[$userId] = true;
+
+            return;
+        }
+
         $forget = static function () use ($userId): void {
             try {
                 Cache::forget(static::usageCacheKey($userId));
@@ -145,6 +154,37 @@ trait FileQuota
             }
         } catch (Throwable $e) {
             report($e);
+        }
+    }
+
+    /**
+     * Run $callback, which writes many files in one transaction of its own,
+     * and forget the usage once after it instead of several times for every
+     * file. Nothing in $callback may rely on the cached usage; QuotaGuard
+     * counts from the rows.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $callback
+     * @return T
+     */
+    public static function flushUsageOnce(callable $callback): mixed
+    {
+        if (static::$usageToFlush !== null) {
+            return $callback();
+        }
+
+        static::$usageToFlush = [];
+
+        try {
+            return $callback();
+        } finally {
+            $users = array_keys(static::$usageToFlush);
+            static::$usageToFlush = null;
+
+            foreach ($users as $userId) {
+                static::flushUsage($userId);
+            }
         }
     }
 

@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { Link } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import axios from 'axios';
+import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
+import { description as descriptionRoute } from '@/actions/App/Http/Controllers/FileDetailsController';
 import Icon from '@/components/Icon.vue';
 import type { Photo } from '@/components/photos/types';
 import { formatBytes } from '@/composables/useFormat';
@@ -156,6 +158,45 @@ const nothingCaptured = computed(
         !point.value,
 );
 
+// ── What was written about it at another service (docs/import.md) ───────────
+// Few photos have one, so listings do not carry it: it is asked for here, a
+// moment after the photo came up (not for each one that is flicked past).
+
+const description = ref<string | null>(null);
+const described = new Map<string, string | null>();
+let asking: ReturnType<typeof setTimeout> | undefined;
+
+watch(
+    () => props.photo.id,
+    (id) => {
+        clearTimeout(asking);
+        description.value = described.get(id) ?? null;
+
+        if (described.has(id)) {
+            return;
+        }
+
+        asking = setTimeout(async () => {
+            try {
+                const { data } = await axios.get<{
+                    description: string | null;
+                }>(descriptionRoute.url(id));
+
+                described.set(id, data.description);
+
+                if (props.photo.id === id) {
+                    description.value = data.description;
+                }
+            } catch {
+                // Left out, like everything that is not known.
+            }
+        }, 150);
+    },
+    { immediate: true },
+);
+
+onBeforeUnmount(() => clearTimeout(asking));
+
 // ── Bottom sheet: drag the grabber down to close ────────────────────────────
 
 const dragY = ref(0);
@@ -240,6 +281,25 @@ function onGrabEnd(): void {
             class="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6"
         >
             <dl class="space-y-5 pt-2">
+                <!-- Description -->
+                <div
+                    v-if="description"
+                    class="flex gap-4"
+                    data-viewer-description
+                >
+                    <dt class="pt-0.5 text-on-surface-variant">
+                        <Icon name="notes" :size="20" />
+                        <span class="sr-only">{{
+                            t('photoViewer.info.description')
+                        }}</span>
+                    </dt>
+                    <dd
+                        class="min-w-0 type-body-large wrap-anywhere whitespace-pre-line"
+                    >
+                        {{ description }}
+                    </dd>
+                </div>
+
                 <!-- When -->
                 <div v-if="date" class="flex gap-4">
                     <dt class="pt-0.5 text-on-surface-variant">

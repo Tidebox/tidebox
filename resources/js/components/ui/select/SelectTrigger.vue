@@ -49,7 +49,7 @@ const forwardedProps = useForwardProps(delegatedProps)
   >
     <slot />
     <SelectIcon as-child>
-      <ChevronDown class="transition-transform duration-(--cs-duration-short4) ease-standard in-data-[state=open]:rotate-180" />
+      <ChevronDown class="transition-transform duration-(--cs-duration-short4) ease-standard [[data-slot=select-trigger][data-state=open]>&]:rotate-180" />
     </SelectIcon>
   </SelectTrigger>
 </template>

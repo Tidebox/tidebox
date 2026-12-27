@@ -4,6 +4,8 @@ namespace App\Console\Commands;
 
 use App\Services\BackupService;
 use App\Services\BlobStore;
+use App\Services\Mail\MailServer;
+use App\Services\Mail\Outbox;
 use App\Services\Ml\MlClient;
 use App\Support\ScheduleAlerts;
 use Illuminate\Console\Command;
@@ -96,9 +98,12 @@ class Doctor extends Command
         $this->probe('registration', fn () => config('tidebox.registration')
             ? $this->failed('TIDEBOX_REGISTRATION is true: anybody who reaches the site can create an account')
             : $this->passed('closed'));
-        $this->probe('password reset', fn () => config('tidebox.password_reset')
-            ? $this->warned('TIDEBOX_PASSWORD_RESET is true while mail goes to the log')
-            : $this->passed('closed'));
+        $this->probe('e-mail', fn () => $this->checkMail());
+        $this->probe('password reset', fn () => match (true) {
+            ! config('tidebox.password_reset') => $this->passed('closed'),
+            MailServer::configured() => $this->passed('open, by e-mail'),
+            default => $this->warned('switched on, but closed until a mail server is set up'),
+        });
         $this->probe('trusted proxies', fn () => $this->checkProxies());
         $this->probe('session cookie', fn () => config('session.secure') === true
             ? $this->passed('secure')
@@ -120,6 +125,27 @@ class Doctor extends Command
     // ------------------------------------------------------------------
     // Checks
     // ------------------------------------------------------------------
+
+    /** Outgoing e-mail is optional (docs/email.md); one that does not work is worth a look. */
+    private function checkMail(): array
+    {
+        $server = MailServer::describe();
+
+        if ($server['unreadable']) {
+            return $this->warned('the saved mail password cannot be read with this APP_KEY: enter it again in Settings > E-mail and alerts');
+        }
+
+        if ($server['source'] === null) {
+            return $this->passed('not set up: no alerts, invites are sent by hand');
+        }
+
+        $name = $server['host'] === null ? $server['mailer'] : "{$server['host']}:{$server['port']}";
+        $failure = app(Outbox::class)->lastFailure();
+
+        return $failure === null
+            ? $this->passed($name)
+            : $this->warned("{$name}: the last e-mail did not go out ({$failure['at']}): {$failure['message']}");
+    }
 
     /** The optional ML service (docs/ml.md): only a warning when set up but not working. */
     private function checkMlService(): array

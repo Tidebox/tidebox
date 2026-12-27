@@ -10,12 +10,13 @@ use Illuminate\Support\Carbon;
 
 /**
  * A one-time link an admin creates under Settings > Users and hands out
- * by hand (the server sends no mail):
+ * by hand or, with a mail server set up, by e-mail:
  *
  *  - INVITE: /invite/{token} creates a new account with the role and the
  *    personal quota the admin chose; valid INVITE_DAYS days;
  *  - PASSWORD_RESET: /reset/{token} sets a new password for user_id;
- *    valid RESET_HOURS hours.
+ *    valid RESET_HOURS hours. "Forgot password?" makes one too (created_by
+ *    null, valid REQUESTED_RESET_MINUTES), only ever sent by e-mail.
  *
  * The token is 32 random bytes in base64url (43 characters). Only its
  * SHA-256 is stored, so the link can be shown once; a lost invite link
@@ -49,6 +50,9 @@ class AccountLink extends Model
 
     /** How long a password reset link works. */
     public const RESET_HOURS = 24;
+
+    /** The same for a link somebody asked for with "Forgot password?". */
+    public const REQUESTED_RESET_MINUTES = 60;
 
     /** Links are deleted this many days after they expired or were used. */
     public const RETENTION_DAYS = 30;

@@ -10,6 +10,7 @@ use App\Exceptions\Files\StaleRevisions;
 use App\Exceptions\Files\TreeCycle;
 use App\Models\File;
 use App\Models\FileVersion;
+use App\Models\MediaFacts;
 use App\Models\Share;
 use App\Support\FileName;
 use App\Support\UniqueName;
@@ -585,6 +586,8 @@ final class TreeMover
             'thumb_failed_at' => $source->thumb_failed_at,
             'coalescable' => (bool) $source->coalescable,
         ])->saveQuietly();
+
+        MediaFacts::handOver($source, $existing);
 
         // Older contents of the moved file are numbered after the snapshot
         // just taken, oldest first. The next write trims the history to the

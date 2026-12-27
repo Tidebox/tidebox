@@ -5,6 +5,7 @@ namespace App\Services\Users;
 use App\Models\File;
 use App\Models\FileGrant;
 use App\Models\FileVersion;
+use App\Models\Import;
 use App\Models\UploadSession;
 use App\Models\User;
 use App\Services\BlobStore;
@@ -21,7 +22,8 @@ use Throwable;
  *  1. browser sessions are removed and open uploads cancelled
  *     (UploadSessionService::cancel: part files, staged blobs), the
  *     account's own and those it opened in folders shared with it; every
- *     people share it gave or received goes (file_grants);
+ *     people share it gave or received goes (file_grants), and so do its
+ *     imports;
  *  2. every top-level item of the account, trash included, goes through
  *     File::forceDeleteTree(), the path of tidebox:purge-trash: rows
  *     deepest level first (versions, shares, album entries and media
@@ -84,6 +86,9 @@ final class AccountDeletion
             ->where('owner_id', $userId)
             ->orWhere('grantee_id', $userId)
             ->delete();
+
+        // An import at work notices at its next commit and writes nothing more.
+        Import::query()->where('user_id', $userId)->delete();
 
         $items = $this->deleteFiles($userId);
         $swept = $this->sweepStore($userId);

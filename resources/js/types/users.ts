@@ -53,4 +53,6 @@ export type CreatedAccountLink = {
     email: string | null;
     /** A reset link that also signed out the phones and app passwords. */
     devices_signed_out: boolean;
+    /** Whether the link was e-mailed to `email`; null: not asked for. */
+    mail: 'sent' | 'failed' | null;
 };

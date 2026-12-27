@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\File;
+use App\Models\MediaFacts;
 use App\Models\MediaMeta;
 use App\Services\Geo\ReverseGeocoder;
 use Illuminate\Support\Carbon;
@@ -70,6 +71,15 @@ class MediaInspection
             'focal_length', 'aperture', 'exposure_time', 'iso', 'flash',
             'gps_lat', 'gps_lng', 'gps_alt', 'duration', 'video_codec', 'media_kind',
         ]));
+
+        // A photo without a place has the one that came with it, if any.
+        if (($columns['gps_lat'] ?? null) === null || ($columns['gps_lng'] ?? null) === null) {
+            $facts = MediaFacts::choose(MediaFacts::query()->where('file_id', $fileId)->get(), $sourcePath);
+
+            if ($facts !== null && $facts->hasPlace()) {
+                $columns = [...$columns, 'gps_lat' => $facts->gps_lat, 'gps_lng' => $facts->gps_lng, 'gps_alt' => $facts->gps_alt];
+            }
+        }
 
         $row = [
             ...$columns,

@@ -4,6 +4,7 @@ namespace App\Models\Concerns;
 
 use App\Models\File;
 use App\Models\FileVersion;
+use App\Models\MediaFacts;
 use App\Support\WriteActor;
 use Carbon\CarbonInterface;
 use Illuminate\Contracts\Filesystem\Filesystem;
@@ -135,6 +136,8 @@ trait FileContents
             } else {
                 $obsolete[] = $outgoing;
             }
+
+            MediaFacts::follow((string) $current->getKey(), $outgoing, $newPath);
 
             // The old thumbnail no longer matches the new content.
             $oldThumb = $current->thumb_path;

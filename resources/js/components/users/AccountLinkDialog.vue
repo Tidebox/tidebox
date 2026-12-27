@@ -17,8 +17,9 @@ import type { CreatedAccountLink } from '@/types/users';
 
 /**
  * Shows a fresh invite or password reset link, the only time it can be
- * read, with a Copy button. The admin sends it themselves. The dialog does
- * not close on a click outside it, so the link is not lost by accident.
+ * read, with a Copy button, and whether it was sent by e-mail; if it was
+ * not, the admin sends it themselves. The dialog does not close on a click
+ * outside it, so the link is not lost by accident.
  */
 const props = defineProps<{ created: CreatedAccountLink | null }>();
 
@@ -52,13 +53,16 @@ const text = computed(() => {
         date: formatDateTime(props.created.expires_at),
     };
 
-    if (isInvite.value) {
-        return t('users.link.inviteText', values);
-    }
+    const about = isInvite.value
+        ? t('users.link.inviteText', values)
+        : props.created.devices_signed_out
+          ? t('users.link.resetTextSignedOut', values)
+          : t('users.link.resetText', values);
 
-    return props.created.devices_signed_out
-        ? t('users.link.resetTextSignedOut', values)
-        : t('users.link.resetText', values);
+    // Once it went out by e-mail there is nothing left to send.
+    return props.created.mail === 'sent'
+        ? about
+        : `${t('users.link.sendIt', values)} ${about}`;
 });
 
 function copy(): void {
@@ -98,6 +102,36 @@ function copy(): void {
             </DialogHeader>
 
             <div v-if="created" ref="body" class="grid min-w-0 gap-3">
+                <p
+                    v-if="created.mail"
+                    class="flex items-start gap-2 rounded-2xl px-4 py-3 type-body-medium"
+                    :class="
+                        created.mail === 'sent'
+                            ? 'bg-secondary-container text-on-secondary-container'
+                            : 'bg-error-container text-on-error-container'
+                    "
+                    :role="created.mail === 'failed' ? 'alert' : undefined"
+                    :data-account-link-mail="created.mail"
+                >
+                    <Icon
+                        :name="
+                            created.mail === 'sent'
+                                ? 'mark_email_read'
+                                : 'error'
+                        "
+                        :size="20"
+                        class="mt-0.5 shrink-0"
+                    />
+                    <span class="min-w-0 break-words">{{
+                        created.mail === 'sent'
+                            ? t('users.link.mailSent', {
+                                  address: created.email ?? '',
+                              })
+                            : t('users.link.mailFailed', {
+                                  address: created.email ?? '',
+                              })
+                    }}</span>
+                </p>
                 <div
                     class="flex flex-col gap-3 rounded-2xl bg-surface-container-highest p-3 sm:flex-row sm:items-center"
                 >

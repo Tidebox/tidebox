@@ -34,6 +34,7 @@ import AccountLinkDialog from '@/components/users/AccountLinkDialog.vue';
 import DeleteAccountDialog from '@/components/users/DeleteAccountDialog.vue';
 import InviteDialog from '@/components/users/InviteDialog.vue';
 import QuotaDialog from '@/components/users/QuotaDialog.vue';
+import SendLinkCheckbox from '@/components/users/SendLinkCheckbox.vue';
 import { formatBytes, formatDateTime } from '@/composables/useFormat';
 import type {
     CreatedAccountLink,
@@ -55,6 +56,8 @@ const props = defineProps<{
     quotaMaxGb: number;
     inviteDays: number;
     resetHours: number;
+    /** A mailbox is connected: links can be sent from here. */
+    canEmail: boolean;
 }>();
 
 const { t } = useI18n();
@@ -178,10 +181,12 @@ const deleteOpen = computed({
 // account's phones and app passwords too (off unless ticked).
 const resetTarget = ref<UserAccount | null>(null);
 const resetSignOut = ref(false);
+const resetSend = ref(false);
 const resetBusy = ref(false);
 
 function askPasswordLink(account: UserAccount): void {
     resetSignOut.value = false;
+    resetSend.value = props.canEmail;
     resetTarget.value = account;
 }
 
@@ -195,7 +200,7 @@ function confirmPasswordLink(): void {
     resetBusy.value = true;
     router.post(
         passwordLink.url(account.id),
-        { sign_out_devices: resetSignOut.value },
+        { sign_out_devices: resetSignOut.value, send: resetSend.value },
         {
             preserveScroll: true,
             onFinish: () => {
@@ -218,6 +223,13 @@ type InviteAction = { invite: UserInvite; kind: 'renew' | 'revoke' };
 
 const inviteAction = ref<InviteAction | null>(null);
 const inviteBusy = ref(false);
+const inviteSend = ref(false);
+
+watch(inviteAction, (action) => {
+    if (action) {
+        inviteSend.value = props.canEmail && action.invite.email !== null;
+    }
+});
 
 function confirmInviteAction(): void {
     const action = inviteAction.value;
@@ -236,7 +248,11 @@ function confirmInviteAction(): void {
     };
 
     if (action.kind === 'renew') {
-        router.post(renewInvite.url(action.invite.id), {}, options);
+        router.post(
+            renewInvite.url(action.invite.id),
+            { send: inviteSend.value },
+            options,
+        );
     } else {
         router.delete(revokeInvite.url(action.invite.id), options);
     }
@@ -274,6 +290,7 @@ function readCreated(flash: unknown): CreatedAccountLink | null {
         name: typeof link.name === 'string' ? link.name : null,
         email: typeof link.email === 'string' ? link.email : null,
         devices_signed_out: link.devices_signed_out === true,
+        mail: link.mail === 'sent' || link.mail === 'failed' ? link.mail : null,
     };
 }
 
@@ -733,6 +750,7 @@ onBeforeUnmount(() => {
         v-model:open="inviteOpen"
         :quota-max-gb="quotaMaxGb"
         :allocation="summary.allocation"
+        :can-email="canEmail"
     />
 
     <QuotaDialog
@@ -783,6 +801,13 @@ onBeforeUnmount(() => {
                 </p>
             </div>
         </div>
+        <SendLinkCheckbox
+            v-if="canEmail && resetTarget"
+            id="user-reset-send"
+            v-model="resetSend"
+            class="mt-4"
+            :address="resetTarget.email"
+        />
     </ConfirmDialog>
 
     <AccountLinkDialog v-model:open="createdOpen" :created="created" />
@@ -831,5 +856,16 @@ onBeforeUnmount(() => {
         "
         @update:open="(open) => open || inviteBusy || (inviteAction = null)"
         @confirm="confirmInviteAction"
-    />
+    >
+        <SendLinkCheckbox
+            v-if="
+                canEmail &&
+                inviteAction?.kind === 'renew' &&
+                inviteAction.invite.email
+            "
+            id="invite-renew-send"
+            v-model="inviteSend"
+            :address="inviteAction.invite.email"
+        />
+    </ConfirmDialog>
 </template>

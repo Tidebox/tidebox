@@ -1,0 +1,100 @@
+{
+    "nav": "E-mail and alerts",
+    "navHint": "Backups, space, invites",
+    "title": "E-mail and alerts",
+    "description": "The mailbox Tidebox writes from, and what it tells you about.",
+    "saveError": "It could not be saved. Try again.",
+    "empty": {
+        "title": "Tidebox does not send e-mail yet",
+        "text": "Connect a mailbox, even one you already use. Tidebox only sends with it, and can:",
+        "backup": "tell you when a backup fails or has been missing for too long",
+        "space": "tell you when space is running out",
+        "invites": "send the invites of the people you add",
+        "password": "send the link for a new password to people who forgot theirs",
+        "connect": "Connect a mailbox"
+    },
+    "server": {
+        "title": "Mailbox",
+        "through": "Sends through {host}",
+        "mailer": "Sends with \"{name}\"",
+        "fromEnv": "(set in the server's .env file)",
+        "edit": "Change",
+        "saved": "Mailbox connected. Test message sent to {address}.",
+        "lastFailed": "The last e-mail did not go out ({date})",
+        "unreadable": "The saved password can no longer be read, because the server's key (APP_KEY) changed. Press Change and enter it again."
+    },
+    "security": {
+        "starttls": "STARTTLS",
+        "ssl": "SSL/TLS",
+        "none": "No encryption"
+    },
+    "dialog": {
+        "title": "Connect a mailbox",
+        "description": "You find these in the help of your mail service, under \"SMTP\" or \"outgoing mail\".",
+        "host": "Server",
+        "editTitle": "Change the mailbox",
+        "hostPlaceholder": "smtp.example.org",
+        "port": "Port",
+        "security": "Security",
+        "noneHint": "The password and the messages travel in the clear: only fine for a server on your own network.",
+        "username": "User name",
+        "password": "Password",
+        "passwordHint": "If the mailbox has two-step verification you almost always need an \"app password\", made in its security settings.",
+        "passwordKeep": "Leave empty to keep the saved one.",
+        "from": "Sender",
+        "testTo": "Send a test to",
+        "testHint": "Tidebox saves the mailbox only if the test goes out.",
+        "submit": "Test and save",
+        "trying": "Sending the test…"
+    },
+    "test": {
+        "label": "Send a test",
+        "sending": "Sending…",
+        "hint": "To {address}",
+        "sent": "Test message sent to {address}.",
+        "failed": "The test did not go out"
+    },
+    "remove": {
+        "label": "Disconnect the mailbox",
+        "title": "Disconnect the mailbox?",
+        "text": "Tidebox forgets the server and the password. You get no more alerts, invites are sent by hand again, and \"Forgot your password?\" is not available.",
+        "textFallback": "Tidebox forgets the server and the password, and goes back to the mail server set in the .env file.",
+        "confirm": "Disconnect"
+    },
+    "open": {
+        "title": "Open problems",
+        "sent": "Reported on {date}",
+        "waiting": "Since {date}, the e-mail has not gone out yet"
+    },
+    "alerts": {
+        "title": "Alerts for you",
+        "description": "One e-mail when a problem appears and one when it is over. Never one a day.",
+        "backup": "Backups and damaged files",
+        "backupHint": "A backup fails or has been missing for too long, or the weekly check finds damaged files.",
+        "space": "Space running out",
+        "spaceHint": "Less than {size} is free, or less than a tenth where the space is smaller.",
+        "recipients": "Sent to"
+    },
+    "recipients": {
+        "title": "Where the alerts go",
+        "description": "Up to {n} addresses, separated by commas.",
+        "label": "Addresses"
+    },
+    "people": {
+        "title": "For the people on this server",
+        "password": "Forgotten passwords",
+        "passwordHint": "The sign-in page shows \"Forgot your password?\". Whoever uses it gets a link that lasts an hour and works once.",
+        "invites": "Invites",
+        "invitesHint": "When you invite somebody and enter their address, the link can go out by e-mail."
+    },
+    "reasons": {
+        "not_configured": "No mailbox is connected.",
+        "unreachable": "The mail server does not answer. Check the name, the port and that this server is connected to the internet.",
+        "tls": "The encrypted connection failed. Try the other security option, with its port (587 for STARTTLS, 465 for SSL/TLS).",
+        "auth": "The mail server refused the user name or the password. With two-step verification you need an \"app password\".",
+        "rejected": "The mail server refused the message. The sender usually has to be the address of the mailbox.",
+        "busy": "The mail server is not taking messages right now. Try again in a few minutes.",
+        "failed": "Something went wrong.",
+        "throttled": "Too many attempts: wait a minute and try again."
+    }
+}

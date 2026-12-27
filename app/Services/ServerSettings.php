@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Services\Mail\MailServer;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Throwable;
@@ -26,6 +27,20 @@ final class ServerSettings
         'versions_keep' => 'tidebox.versions_keep',
         // Settings > Storage: the space given to Tidebox (bytes).
         'storage_quota' => 'tidebox.storage_quota',
+        // Settings > Backups: when the nightly backup runs and what it keeps.
+        'backup_time' => 'tidebox.backup.time',
+        'backup_keep_daily' => 'tidebox.backup.keep_daily',
+        'backup_keep_weekly' => 'tidebox.backup.keep_weekly',
+        'backup_keep_monthly' => 'tidebox.backup.keep_monthly',
+        // Settings > E-mail and alerts: the mail server (its password
+        // encrypted, see MailServer), what the admin is told about and
+        // where, and "Forgot password?" on the sign-in page.
+        'mail_server' => 'tidebox.mail_server',
+        'alert_recipients' => 'tidebox.alerts.recipients',
+        'alert_locale' => 'tidebox.alerts.locale',
+        'alert_backup' => 'tidebox.alerts.backup',
+        'alert_space' => 'tidebox.alerts.space',
+        'password_reset' => 'tidebox.password_reset',
     ];
 
     public static function apply(): void
@@ -45,13 +60,15 @@ final class ServerSettings
                 config([$configKey => json_decode($stored[$name], true)]);
             }
         }
+
+        MailServer::apply();
     }
 
     /**
      * Save some settings (names from KEYS; others are ignored) and apply
      * them to this process at once.
      *
-     * @param  array<string, string|int|bool>  $values
+     * @param  array<string, string|int|bool|array<array-key, mixed>|null>  $values
      */
     public static function save(array $values): void
     {

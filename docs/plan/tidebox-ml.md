@@ -167,8 +167,8 @@ reasons behind the suggestion.
 
 ## 6. Phases
 
-Each phase ends with something the owner can use, and passes the checks in
-CLAUDE.md (types, build, route:list, scratch sqlite migrations, browser).
+Each phase ends with something the owner can use, and passes the
+usual checks (types, build, route:list, scratch sqlite migrations, browser).
 
 | # | Phase | Delivers |
 | --- | --- | --- |
@@ -191,7 +191,7 @@ over documents) and the other suite apps.
   with OCR and faces; a 50,000-photo library is a first-night backfill,
   then only new files.
 
-## 8. Open questions for Francesco
+## 8. Open questions
 
 1. ~~Licence~~: decided 2026-12-12, **AGPL-3.0-or-later** (`LICENSE`), the
    service included.

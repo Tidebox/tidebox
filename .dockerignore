@@ -33,6 +33,12 @@ storage/pail
 resources/js/actions
 resources/js/routes
 resources/js/wayfinder
+# The ML service has an image of its own (context ml/): its local
+# virtualenvs and model files are never part of this one.
+ml/.venv*
+ml/models
+ml/**/__pycache__
+ml/*.egg-info
 tests
 docs
 *.png

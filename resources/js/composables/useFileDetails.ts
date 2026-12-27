@@ -98,6 +98,8 @@ export interface FileDetails {
     folder_stats: FolderStats | null;
     /** Picture only: text the ML service read in it (task "ocr"). */
     picture_text: string | null;
+    /** Photo only: what another service had written about it (docs/import.md). */
+    description: string | null;
 }
 
 export interface SelectionSummary {

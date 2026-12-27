@@ -10,6 +10,7 @@ use App\Services\BlobStore;
 use App\Services\ImportOptions;
 use App\Services\TreeImporter;
 use App\Support\QuotaGuard;
+use App\Support\TerminalText;
 use Closure;
 use Illuminate\Console\Command;
 use Illuminate\Contracts\Cache\Lock;
@@ -48,9 +49,10 @@ class ImportTree extends Command
     use ResolvesAccount;
 
     protected $signature = 'tidebox:import
-        {source : Directory to import (for example the Seafile export)}
+        {source* : Directory to import (for example the Seafile export), or ZIP archives}
         {--user= : Account that receives the files (e-mail or id); may be left out when there is only one}
         {--into=/ : Tidebox folder to import into, e.g. /Seafile (missing folders are created)}
+        {--from= : The source is the ZIP archives another service gave: zip, google (Takeout) or icloud; see tidebox:import-archives}
         {--mode=copy : copy (the source is not touched) or move (each source file is removed once it is safely in Tidebox)}
         {--on-conflict=skip : A different file with the same name exists: skip, replace (the old content becomes a version) or rename ("name (2).ext")}
         {--exclude=* : Also leave out entries matching this pattern (repeatable; a pattern containing "/" is matched against the path relative to the source)}
@@ -97,6 +99,18 @@ class ImportTree extends Command
 
     public function handle(BlobStore $blobs, TreeImporter $importer): int
     {
+        $sources = (array) $this->argument('source');
+
+        if ($this->option('from') !== null || array_filter($sources, is_file(...)) !== []) {
+            return $this->importArchives($sources);
+        }
+
+        if (count($sources) > 1) {
+            $this->error('One directory at a time, please: this one was given '.count($sources).'.');
+
+            return self::FAILURE;
+        }
+
         $this->importer = $importer;
         $this->lastProgress = microtime(true);
 
@@ -194,6 +208,10 @@ class ImportTree extends Command
             ));
             $this->line('Log: '.OutputFormatter::escape($this->logPath));
 
+            if (($archives = count(preg_grep('/\.zip\z/i', @scandir($source) ?: []) ?: [])) > 0) {
+                $this->warn(Number::format($archives).' ZIP archive(s) in this folder are imported as they are. To import what is in them, give --from=google, --from=icloud or --from=zip.');
+            }
+
             return $options->dryRun ? $this->dryRun($options) : $this->import($options, $blobs);
         } catch (InvalidFileName|NameConflict $e) {
             $this->writeLog('error', 'fatal', '', $e->getMessage());
@@ -207,6 +225,28 @@ class ImportTree extends Command
         } finally {
             $this->closeLog();
         }
+    }
+
+    /** ZIP archives are read as they are, by another engine (App\Services\Import). */
+    /** @param  list<string>  $sources */
+    private function importArchives(array $sources): int
+    {
+        foreach (['mode', 'on-conflict', 'exclude', 'checksum', 'prune-empty-dirs'] as $option) {
+            if ($this->input->hasParameterOption('--'.$option)) {
+                $this->error("--{$option} does not apply to archives: they are never changed, and nothing that exists is replaced.");
+
+                return self::FAILURE;
+            }
+        }
+
+        return $this->call('tidebox:import-archives', array_filter([
+            'source' => $sources,
+            '--from' => $this->option('from'),
+            '--user' => $this->option('user'),
+            '--into' => $this->input->hasParameterOption('--into') ? $this->option('into') : null,
+            '--dry-run' => (bool) $this->option('dry-run'),
+            '--ignore-quota' => (bool) $this->option('ignore-quota'),
+        ], static fn ($value): bool => $value !== null && $value !== false));
     }
 
     private function dryRun(ImportOptions $options): int
@@ -328,7 +368,7 @@ class ImportTree extends Command
      */
     private function resolveSource(BlobStore $blobs): ?string
     {
-        $argument = (string) $this->argument('source');
+        $argument = (string) ((array) $this->argument('source'))[0];
         $source = realpath($argument);
 
         if ($source === false || ! is_dir($source)) {
@@ -547,7 +587,7 @@ class ImportTree extends Command
             }
 
             $this->consoleEvents++;
-            $text = OutputFormatter::escape(($path === '' ? '' : self::printable($path).': ').self::printable($message));
+            $text = OutputFormatter::escape(($path === '' ? '' : TerminalText::safe($path).': ').TerminalText::safe($message));
 
             $level === 'error' ? $this->line("<error>error</error> {$text}") : $this->line("<comment>{$event}</comment> {$text}");
         };
@@ -638,8 +678,8 @@ class ImportTree extends Command
             gmdate('Y-m-d\TH:i:s\Z'),
             strtoupper($level),
             $event,
-            self::printable($path),
-            self::printable($message),
+            TerminalText::safe($path),
+            TerminalText::safe($message),
         ])."\n");
     }
 
@@ -650,18 +690,6 @@ class ImportTree extends Command
         }
 
         $this->logHandle = null;
-    }
-
-    /** Text safe for one log line: control characters escaped, invalid UTF-8 replaced. */
-    private static function printable(string $text): string
-    {
-        $text = addcslashes($text, "\0..\37\177");
-
-        if (! mb_check_encoding($text, 'UTF-8')) {
-            $text = mb_scrub($text, 'UTF-8');
-        }
-
-        return $text;
     }
 
     // ── Report ──────────────────────────────────────────────────────────────
@@ -693,7 +721,7 @@ class ImportTree extends Command
             'Sockets, pipes, devices skipped' => $number('special'),
             'Names changed (invalid UTF-8, control characters, backslashes)' => $number('names_changed'),
             'Names Windows cannot represent' => $number('windows_names'),
-            'Most items in one folder' => $number('max_children').' ('.self::printable((string) $stats['max_children_path']).')',
+            'Most items in one folder' => $number('max_children').' ('.TerminalText::safe((string) $stats['max_children_path']).')',
         ];
 
         if (! $dry) {
@@ -749,7 +777,7 @@ class ImportTree extends Command
             $listed = array_slice((array) ($stats['refused_paths'] ?? []), 0, 20);
 
             foreach ($listed as $path) {
-                $this->line('  '.OutputFormatter::escape(self::printable((string) $path)));
+                $this->line('  '.OutputFormatter::escape(TerminalText::safe((string) $path)));
             }
 
             if ($refused > count($listed)) {
@@ -762,13 +790,14 @@ class ImportTree extends Command
         }
 
         if ($stats['fatal'] !== null) {
-            $this->error('The import stopped early: '.OutputFormatter::escape(self::printable((string) $stats['fatal'])));
+            $this->error('The import stopped early: '.OutputFormatter::escape(TerminalText::safe((string) $stats['fatal'])));
         } elseif ($stats['interrupted']) {
             $this->warn('Interrupted. Run the same command again to continue.');
         }
 
         if (! $dry && ($stats['created'] + $stats['replaced'] + $stats['renamed']) > 0) {
-            $this->line('Thumbnails were not queued during the import; the nightly tidebox:thumbs run makes them (or run php artisan tidebox:thumbs now).');
+            $run = config('tidebox.ml.docker') ? 'docker compose run --rm --no-deps app php artisan' : 'php artisan';
+            $this->line("Thumbnails were not queued during the import; the nightly tidebox:thumbs run makes them (now: {$run} tidebox:thumbs).");
         }
 
         $this->line('Log: '.OutputFormatter::escape($this->logPath));
